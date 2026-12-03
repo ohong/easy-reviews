@@ -61,7 +61,7 @@ invented dish names, a server's name, a specific price, a date, an event.
 The single flow that must never break. If only one test runs in CI, it's this.
 
 ```
-AC-E2E-1 [P0] Pasted URL → posted handoff                → FR-1..4
+AC-E2E-1 [P0] Pasted URL → Google handoff                → FR-1..4
   Given   a valid long Maps URL for a restaurant
   When    the user pastes it and starts
   Then    a confirmation card shows the correct name + address + category
@@ -74,11 +74,11 @@ AC-E2E-1 [P0] Pasted URL → posted handoff                → FR-1..4
   When    the user taps "Copy & open Google"
   Then    the review text is on the clipboard
   And     a new tab opens https://search.google.com/local/writereview?placeid=<place_id>
-  And     a reviews row is persisted with posted=true, rating=5, the answers, and final_text
+  And     a reviews row is persisted with handoff_attempted=true, rating=5, the answers, and final_text
 ```
 
 ```
-AC-E2E-2 [P0] QR deep-link → posted handoff               → FR-1.2, FR-6
+AC-E2E-2 [P0] QR deep-link → Google handoff               → FR-1.2, FR-6
   Given   a /review?placeId=<valid id> URL
   When    the user opens it
   Then    NO confirmation card is shown (place_id is authoritative)
@@ -278,7 +278,7 @@ AC-OUT-3 [P0] Copy & open Google                            → FR-4.3
 
 AC-OUT-4 [P0] Posted flag set best-effort                   → FR-4.4
   When    the CTA is tapped
-  Then    the reviews row posted is set true (funnel flag; not a confirmed post)
+  Then    the reviews row handoff_attempted is set true (funnel flag; not a confirmed post)
 
 AC-OUT-5 [P1] Clipboard-unsupported fallback                → copy §errors
   Given   a browser where clipboard write fails

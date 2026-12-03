@@ -11,7 +11,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { writeReviewUrl } from "@/lib/types";
 import { getSessionId } from "@/lib/session";
 import {
-  markPostedAction,
+  markHandoffAttemptedAction,
   regenerateReviewAction,
   saveFinalTextAction,
 } from "../actions";
@@ -61,16 +61,17 @@ export function Result({
   }
 
   async function copyAndOpen() {
+    persist();
+    void markHandoffAttemptedAction({ reviewId, sessionId: getSessionId() });
+    window.open(writeReviewUrl(placeId), "_blank", "noopener,noreferrer");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      toast.success("Copied! Paste it into Google and set your stars.");
     } catch {
       toast.error("Couldn't copy automatically — select the text and copy it.");
     }
-    persist();
-    void markPostedAction({ reviewId, sessionId: getSessionId() });
-    toast.success("Copied! Paste it into Google and set your stars.");
-    window.open(writeReviewUrl(placeId), "_blank", "noopener,noreferrer");
+
   }
 
   return (
