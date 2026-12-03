@@ -60,10 +60,7 @@ export function Result({
     });
   }
 
-  async function copyAndOpen() {
-    persist();
-    void markHandoffAttemptedAction({ reviewId, sessionId: getSessionId() });
-    window.open(writeReviewUrl(placeId), "_blank", "noopener,noreferrer");
+  async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -71,7 +68,14 @@ export function Result({
     } catch {
       toast.error("Couldn't copy automatically — select the text and copy it.");
     }
+  }
 
+  function copyAndOpen() {
+    // Opening a tab consumes transient user activation needed by the clipboard.
+    void copyText();
+    window.open(writeReviewUrl(placeId), "_blank", "noopener,noreferrer");
+    persist();
+    void markHandoffAttemptedAction({ reviewId, sessionId: getSessionId() });
   }
 
   return (

@@ -276,7 +276,7 @@ AC-OUT-3 [P0] Copy & open Google                            → FR-4.3
           https://search.google.com/local/writereview?placeid=<PLACE_ID>
   And     the place_id in the link matches the resolved/QR business
 
-AC-OUT-4 [P0] Posted flag set best-effort                   → FR-4.4
+AC-OUT-4 [P0] Handoff attempt recorded                   → FR-4.4
   When    the CTA is tapped
   Then    the reviews row handoff_attempted is set true (funnel flag; not a confirmed post)
 
