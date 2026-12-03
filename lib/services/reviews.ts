@@ -81,13 +81,13 @@ export async function replaceReviewText(id: string, text: string, owner: Owner) 
     .where(eq(reviews.id, id));
 }
 
-export async function markPosted(id: string, owner: Owner) {
+export async function markHandoffAttempted(id: string, owner: Owner) {
   const row = await getReview(id);
   if (!row) throw new Error("Not found");
   assertOwner(row, owner);
   await db
     .update(reviews)
-    .set({ posted: true, updatedAt: new Date() })
+    .set({ handoffAttempted: true, updatedAt: new Date() })
     .where(eq(reviews.id, id));
 }
 
@@ -104,7 +104,7 @@ export interface HistoryItem {
   businessName: string;
   rating: number;
   finalText: string;
-  posted: boolean;
+  handoffAttempted: boolean;
   createdAt: Date;
 }
 
@@ -115,7 +115,7 @@ export async function getHistoryForUser(userId: string): Promise<HistoryItem[]> 
       placeId: reviews.placeId,
       rating: reviews.rating,
       finalText: reviews.finalText,
-      posted: reviews.posted,
+      handoffAttempted: reviews.handoffAttempted,
       createdAt: reviews.createdAt,
       businessName: businesses.name,
     })

@@ -8,6 +8,13 @@
       "when": 1781391030501,
       "tag": "0000_even_smasher",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796256000000,
+      "tag": "0001_review_handoff",
+      "breakpoints": true
     }
   ]
 }

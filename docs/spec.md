@@ -71,7 +71,7 @@ Lead with the human relationship and ease — never "AI writes your reviews."
 - **FR-4.1** Inline-editable textarea pre-filled with the generated text.
 - **FR-4.2** **Suggested star count** displayed = the user's Q1 rating (advisory; the user sets actual stars in Google).
 - **FR-4.3** **Copy & open Google:** copies `final_text` to clipboard and opens the Google write-review deep link in a new tab: `https://search.google.com/local/writereview?placeid=<PLACE_ID>`. *(The deep link cannot pre-fill text or stars — this is the only viable handoff.)*
-- **FR-4.4** Best-effort **posted** flag set when the user taps the CTA (used for funnel analytics; not a confirmed post).
+- **FR-4.4** Best-effort **handoff attempted** flag set when the user taps the CTA (used for funnel analytics; not a confirmed post).
 
 ### FR-5 — Sessions (no auth in MVP)
 - **FR-5.1** **No login, no accounts.** Every user generates freely and anonymously.
@@ -131,7 +131,7 @@ reviews                                 -- one row per generation
   answers jsonb                         -- interview Q/A
   generated_text text
   final_text text                       -- after edits
-  posted bool default false             -- best-effort funnel flag
+  handoff_attempted bool default false             -- best-effort funnel flag
   created_at timestamptz default now()
 ```
 **RLS:** `businesses` readable by all, writable by service role only. `reviews` are written and read **only** via server routes using the service role, scoped by `session_id` — no client-side row access in MVP (no auth to back RLS owner checks yet).
@@ -146,7 +146,7 @@ Self-contained tracks for concurrent agent/human execution. The seam between B a
 - **WS-A — Entry & resolution.** URL resolver, QR route, confirmation card. *(Consumes Places via WS-B's service.)*
 - **WS-B — AI core (services).** Place details/reviews fetch, review summary, question-set generation, review generation, regenerate, question caching.
 - **WS-C — Interview UI.** AskUserQuestion-style stepper, rating gate, branching, free-text, progress. *(Builds against the question contract below.)*
-- **WS-D — Result & handoff.** Editable textarea, suggested stars, clipboard, deep-link, posted flag.
+- **WS-D — Result & handoff.** Editable textarea, suggested stars, clipboard, deep-link, handoff attempt flag.
 - **WS-E — Sessions.** Anonymous `session_id` issue/persist, server-route review writes keyed by it. *(Auth, history, and claim-on-signup are post-MVP.)*
 - **WS-F — Business QR generator.** Self-serve search → QR + link + download.
 - **WS-G — Design shell.** Tailwind/shadcn system, Framer transitions, landing + copy.

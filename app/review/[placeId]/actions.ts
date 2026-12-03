@@ -8,7 +8,7 @@ import {
   getReview,
   replaceReviewText,
   updateReviewText,
-  markPosted,
+  markHandoffAttempted,
 } from "@/lib/services/reviews";
 import { getOptionalUserId } from "@/lib/auth-session";
 import { generateReviewInputSchema } from "@/lib/validations";
@@ -118,13 +118,13 @@ export async function saveFinalTextAction(input: {
 }
 
 /** Best-effort funnel flag when the user taps "Copy & open Google". */
-export async function markPostedAction(input: {
+export async function markHandoffAttemptedAction(input: {
   reviewId: string;
   sessionId?: string;
 }): Promise<SimpleResult> {
   try {
     const userId = await getOptionalUserId();
-    await markPosted(input.reviewId, { userId, sessionId: input.sessionId });
+    await markHandoffAttempted(input.reviewId, { userId, sessionId: input.sessionId });
     return { ok: true };
   } catch {
     // Funnel analytics only — never block the handoff on this.

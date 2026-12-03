@@ -5,11 +5,11 @@ import { describe, test } from "bun:test";
 
 describe("E2E smoke", () => {
   test.todo(
-    "AC-E2E-1: pasted URL → confirm → interview → grounded 40–80w review → suggested stars → copy & open Google → reviews row posted=true",
+    "AC-E2E-1: pasted URL → confirm → interview → grounded 40–80w review → suggested stars → copy & open Google → reviews row handoffAttempted=true",
     () => {},
   );
   test.todo(
-    "AC-E2E-2: /review?placeId=… → NO confirmation card → interview → … → posted handoff",
+    "AC-E2E-2: /review?placeId=… → NO confirmation card → interview → … → handoff attempt",
     () => {},
   );
 });

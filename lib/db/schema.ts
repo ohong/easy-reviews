@@ -54,7 +54,7 @@ export const reviews = sqliteTable(
     generatedText: text("generated_text").notNull(),
     finalText: text("final_text").notNull(),
     /** Best-effort funnel flag set when the user taps "Copy & open Google". */
-    posted: integer("posted", { mode: "boolean" }).notNull().default(false),
+    handoffAttempted: integer("handoff_attempted", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
