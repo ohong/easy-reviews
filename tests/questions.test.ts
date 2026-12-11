@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { finalizeQuestionSet } from "@/lib/ai/generate";
+import { generatedQuestionsSchema } from "@/lib/ai/schemas";
 import type { Question } from "@/lib/types";
 
 const followups: Question[] = [
@@ -49,9 +50,86 @@ describe("finalizeQuestionSet (B↔C contract)", () => {
     ]);
   });
 
-  test("handles an empty model output (rating gate only)", () => {
-    const qs = finalizeQuestionSet("X", "Cafe", []);
-    expect(qs.questions).toHaveLength(1);
-    expect(qs.questions[0].type).toBe("rating");
+  test("rejects an incomplete model output", () => {
+    expect(() => finalizeQuestionSet("X", "Cafe", followups.slice(0, 2))).toThrow(
+      /3–4 follow-up/,
+    );
+    expect(() => finalizeQuestionSet("X", "Cafe", [])).toThrow(/3–4 follow-up/);
+  });
+});
+
+const validGenerated = [
+  {
+    id: "q_order",
+    prompt: "What did you get?",
+    type: "single" as const,
+    options: [{ id: "coffee", label: "Coffee" }],
+  },
+  {
+    id: "q_stood_out",
+    prompt: "What stood out?",
+    type: "multi" as const,
+    options: [{ id: "service", label: "Service" }],
+  },
+  {
+    id: "q_more",
+    prompt: "Anything else?",
+    type: "text" as const,
+    optional: true as const,
+  },
+];
+
+describe("generatedQuestionsSchema", () => {
+  test("accepts 3–4 usable follow-ups ending in optional text", () => {
+    expect(generatedQuestionsSchema.safeParse({ questions: validGenerated }).success).toBe(
+      true,
+    );
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [validGenerated[0], { ...validGenerated[0], id: "q_visit" }, ...validGenerated.slice(1)],
+      }).success,
+    ).toBe(true);
+  });
+
+  test("rejects too few follow-ups and choice questions without options", () => {
+    expect(
+      generatedQuestionsSchema.safeParse({ questions: validGenerated.slice(0, 2) })
+        .success,
+    ).toBe(false);
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [{ ...validGenerated[0], options: [] }, ...validGenerated.slice(1)],
+      }).success,
+    ).toBe(false);
+  });
+
+  test("rejects non-optional, non-final, or extra text questions", () => {
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [
+          validGenerated[0],
+          validGenerated[1],
+          { ...validGenerated[2], optional: false },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [validGenerated[2], validGenerated[0], validGenerated[1]],
+      }).success,
+    ).toBe(false);
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [validGenerated[0], validGenerated[2], validGenerated[2]],
+      }).success,
+    ).toBe(false);
+  });
+
+  test("requires exactly one multi-select question", () => {
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [validGenerated[0], { ...validGenerated[0], id: "q_other" }, validGenerated[2]],
+      }).success,
+    ).toBe(false);
   });
 });
