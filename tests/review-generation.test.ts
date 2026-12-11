@@ -11,6 +11,7 @@ import {
   wordCount,
 } from "./support/review";
 import { aiTellDenylist, forbiddenInventions, WRITE_REVIEW_BASE } from "./support/fixtures";
+import { generatedReviewSchema } from "@/lib/ai/schemas";
 
 describe("AC-GEN-1 — length bounds (pure guard, runnable now)", () => {
   test("counts words and enforces 40–80", () => {
@@ -21,6 +22,23 @@ describe("AC-GEN-1 — length bounds (pure guard, runnable now)", () => {
     expect(isWithinLengthBounds(tooShort)).toBe(false);
     expect(isWithinLengthBounds(inRange)).toBe(true);
     expect(isWithinLengthBounds(tooLong)).toBe(false);
+  });
+
+  test("the runtime model-output schema enforces inclusive 40–80 word bounds", () => {
+    const words = (count: number) =>
+      Array.from({ length: count }, (_, i) => `word${i}`).join(" ");
+    expect(generatedReviewSchema.safeParse({ review: words(39) }).success).toBe(
+      false,
+    );
+    expect(generatedReviewSchema.safeParse({ review: words(40) }).success).toBe(
+      true,
+    );
+    expect(generatedReviewSchema.safeParse({ review: words(80) }).success).toBe(
+      true,
+    );
+    expect(generatedReviewSchema.safeParse({ review: words(81) }).success).toBe(
+      false,
+    );
   });
 });
 
