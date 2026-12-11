@@ -24,6 +24,8 @@ export interface ResolveResult {
   query?: string;
   /** Human-friendly reason when we can't resolve at all. */
   reason?: string;
+  /** Open manual search without claiming that a business was resolved. */
+  manualSearch?: true;
 }
 
 const SHORT_LINK_HOSTS = new Set([
@@ -131,8 +133,44 @@ function looksLikePlaceId(s: string): boolean {
   return /^[A-Za-z0-9_-]{20,}$/.test(s);
 }
 
+function isUrl(input: string): boolean {
+  try {
+    new URL(input);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function nameTokens(name: string): string[] {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** Conservative enough to avoid treating an unrelated top result as exact. */
+export function isConfidentNameMatch(expected: string, candidate: string): boolean {
+  const expectedTokens = new Set(nameTokens(expected));
+  const candidateTokens = new Set(nameTokens(candidate));
+  if (expectedTokens.size === 0 || candidateTokens.size === 0) return false;
+
+  const shared = [...expectedTokens].filter((token) => candidateTokens.has(token));
+  const unionSize = new Set([...expectedTokens, ...candidateTokens]).size;
+  if (unionSize === 1) return shared.length === 1;
+  return shared.length >= 2 && shared.length / unionSize >= 0.6;
+}
+
 /** End-to-end: a pasted URL or raw text → a place_id (best effort) or a query. */
-export async function resolveMapsInput(input: string): Promise<ResolveResult> {
+export async function resolveMapsInput(
+  input: string,
+  search: typeof searchPlaces = searchPlaces,
+): Promise<ResolveResult> {
   const trimmed = input.trim();
   if (!trimmed) return { reason: "Paste a Google Maps link or type a business name." };
 
@@ -157,16 +195,30 @@ export async function resolveMapsInput(input: string): Promise<ResolveResult> {
     };
   }
 
+  if (parsed.kind === "search" && isUrl(working)) {
+    return {
+      reason:
+        "That looks like a search results link. Paste the link to a specific business instead.",
+    };
+  }
+
   const bias: LocationBias | undefined =
     parsed.lat != null && parsed.lng != null
       ? { lat: parsed.lat, lng: parsed.lng, radius: 2000 }
       : undefined;
 
   if (parsed.name) {
-    const candidates = await searchPlaces(parsed.name, { bias, limit: 1 });
-    if (candidates[0]) return { placeId: candidates[0].placeId, query: parsed.name };
+    const candidates = await search(parsed.name, { bias, limit: 1 });
+    if (
+      candidates[0] &&
+      isConfidentNameMatch(parsed.name, candidates[0].name)
+    ) {
+      return { placeId: candidates[0].placeId, query: parsed.name };
+    }
     return { query: parsed.name };
   }
+
+  if (parsed.lat != null && parsed.lng != null) return { manualSearch: true };
 
   return {
     reason:

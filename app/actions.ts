@@ -24,6 +24,8 @@ export async function resolveUrlAction(
       target = `/review/${encodeURIComponent(res.placeId)}?confirm=1`;
     } else if (res.query) {
       target = `/start?q=${encodeURIComponent(res.query)}`;
+    } else if (res.manualSearch) {
+      target = "/start";
     } else {
       return {
         error: res.reason ?? "We couldn't read that — try searching by name.",
