@@ -46,6 +46,31 @@ export const generatedQuestionsSchema = z.object({
     .min(3)
     .max(4)
     .superRefine((questions, ctx) => {
+      const questionIds = new Set<string>();
+      questions.forEach((question, questionIndex) => {
+        if (question.id === "q_rating" || questionIds.has(question.id)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [questionIndex, "id"],
+            message: "Question ids must be unique and cannot use q_rating",
+          });
+        }
+        questionIds.add(question.id);
+
+        if (question.type === "text") return;
+        const optionIds = new Set<string>();
+        question.options.forEach((option, optionIndex) => {
+          if (optionIds.has(option.id)) {
+            ctx.addIssue({
+              code: "custom",
+              path: [questionIndex, "options", optionIndex, "id"],
+              message: "Option ids must be unique within a question",
+            });
+          }
+          optionIds.add(option.id);
+        });
+      });
+
       const multiCount = questions.filter((q) => q.type === "multi").length;
       const textCount = questions.filter((q) => q.type === "text").length;
       if (multiCount !== 1) {

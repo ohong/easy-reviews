@@ -132,4 +132,40 @@ describe("generatedQuestionsSchema", () => {
       }).success,
     ).toBe(false);
   });
+
+  test("rejects duplicate or reserved question and option ids", () => {
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [
+          validGenerated[0],
+          { ...validGenerated[1], id: validGenerated[0].id },
+          validGenerated[2],
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [
+          { ...validGenerated[0], id: "q_rating" },
+          validGenerated[1],
+          validGenerated[2],
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      generatedQuestionsSchema.safeParse({
+        questions: [
+          {
+            ...validGenerated[0],
+            options: [
+              { id: "coffee", label: "Coffee" },
+              { id: "coffee", label: "Tea" },
+            ],
+          },
+          validGenerated[1],
+          validGenerated[2],
+        ],
+      }).success,
+    ).toBe(false);
+  });
 });
