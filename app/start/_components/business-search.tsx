@@ -7,6 +7,41 @@ import { Input } from "@/components/ui/input";
 import { searchBusinessesAction } from "../actions";
 import type { PlaceSuggestion } from "@/lib/places";
 
+type SearchResponse =
+  | { ok: true; suggestions: PlaceSuggestion[] }
+  | { ok: false; error: string };
+
+export type BusinessSearchState = {
+  query: string;
+  requestId: number;
+  results: PlaceSuggestion[];
+  error: string | null;
+};
+
+export function changeSearchQuery(
+  state: BusinessSearchState,
+  query: string,
+): BusinessSearchState {
+  return {
+    query,
+    requestId: state.requestId + 1,
+    results: [],
+    error: null,
+  };
+}
+
+export function applySearchResponse(
+  state: BusinessSearchState,
+  requestId: number,
+  response: SearchResponse,
+): BusinessSearchState {
+  if (requestId !== state.requestId) return state;
+  if (response.ok) {
+    return { ...state, results: response.suggestions, error: null };
+  }
+  return { ...state, results: [], error: response.error };
+}
+
 export function BusinessSearch({
   initialQuery = "",
   onPick,
@@ -16,31 +51,26 @@ export function BusinessSearch({
   onPick?: (suggestion: PlaceSuggestion) => void;
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<PlaceSuggestion[]>([]);
+  const [search, setSearch] = useState<BusinessSearchState>({
+    query: initialQuery,
+    requestId: 0,
+    results: [],
+    error: null,
+  });
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults([]);
-      return;
-    }
+    const q = search.query.trim();
+    if (q.length < 2) return;
+    const requestId = search.requestId;
     const timer = setTimeout(() => {
       startTransition(async () => {
         const res = await searchBusinessesAction(q);
-        if (res.ok) {
-          setResults(res.suggestions);
-          setError(null);
-        } else {
-          setError(res.error);
-          setResults([]);
-        }
+        setSearch((state) => applySearchResponse(state, requestId, res));
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [search.query, search.requestId]);
 
   function pick(s: PlaceSuggestion) {
     if (onPick) onPick(s);
@@ -54,8 +84,10 @@ export function BusinessSearch({
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={search.query}
+          onChange={(e) =>
+            setSearch((state) => changeSearchQuery(state, e.target.value))
+          }
           placeholder="Search for a business by name"
           aria-label="Search for a business"
           className="h-12 pl-10 text-base"
@@ -66,16 +98,16 @@ export function BusinessSearch({
       </div>
 
       {/* Error state */}
-      {error && (
+      {search.error && (
         <p className="px-1 text-sm text-destructive" role="alert">
-          {error}
+          {search.error}
         </p>
       )}
 
       {/* Results list */}
-      {results.length > 0 && (
+      {search.results.length > 0 && (
         <ul className="overflow-hidden rounded-2xl bg-card shadow-soft ring-1 ring-border/70">
-          {results.map((s) => (
+          {search.results.map((s) => (
             <li key={s.placeId} className="border-b border-border/50 last:border-b-0">
               <button
                 type="button"
@@ -101,7 +133,10 @@ export function BusinessSearch({
       )}
 
       {/* Empty state */}
-      {query.trim().length >= 2 && !pending && results.length === 0 && !error && (
+      {search.query.trim().length >= 2 &&
+        !pending &&
+        search.results.length === 0 &&
+        !search.error && (
         <p className="px-1 text-sm text-muted-foreground">
           No matches yet — keep typing.
         </p>
