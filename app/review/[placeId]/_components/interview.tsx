@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,44 @@ import type {
   Question,
   QuestionSet,
 } from "@/lib/types";
+import { ratingBranchHeading } from "@/lib/types";
 
-interface StoredAnswer {
+export interface StoredAnswer {
   value: AnswerValue;
   labels?: string[];
 }
+
+export function recordAnswer(
+  answers: Record<string, StoredAnswer>,
+  id: string,
+  value: AnswerValue,
+  labels?: string[],
+): Record<string, StoredAnswer> {
+  return { ...answers, [id]: { value, labels } };
+}
+
+export function toggleCappedSelection(
+  selected: string[],
+  id: string,
+  cap = 3,
+): string[] {
+  if (selected.includes(id)) return selected.filter((value) => value !== id);
+  if (selected.length >= cap) return selected;
+  return [...selected, id];
+}
+
+export function replacePendingAdvance<T>(
+  pending: T | null,
+  clear: (timer: T) => void,
+  schedule: (advance: () => void) => T,
+  advance: () => void,
+): T {
+  if (pending !== null) clear(pending);
+  return schedule(advance);
+}
+
+export const REQUIRED_RATING_MESSAGE =
+  "Add at least a rating so we have something to work from.";
 
 const slide = {
   enter: (dir: number) => ({ x: dir >= 0 ? 64 : -64, opacity: 0 }),
@@ -43,17 +76,35 @@ export function Interview({
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState(1);
   const [answers, setAnswers] = useState<Record<string, StoredAnswer>>({});
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const advanceTimer = useRef<number | null>(null);
 
   const q = questions[index];
   const isLast = index === questions.length - 1;
   const ratingQ = questions.find((x) => x.type === "rating");
   const rating = ratingQ ? Number(answers[ratingQ.id]?.value ?? 0) : 0;
 
+  useEffect(
+    () => () => {
+      if (advanceTimer.current !== null) {
+        window.clearTimeout(advanceTimer.current);
+      }
+    },
+    [],
+  );
+
   function setAnswer(id: string, value: AnswerValue, labels?: string[]) {
-    setAnswers((prev) => ({ ...prev, [id]: { value, labels } }));
+    setAnswers((prev) => recordAnswer(prev, id, value, labels));
+  }
+
+  function cancelPendingAdvance() {
+    if (advanceTimer.current === null) return;
+    window.clearTimeout(advanceTimer.current);
+    advanceTimer.current = null;
   }
 
   function go(step: number) {
+    cancelPendingAdvance();
     const next = index + step;
     if (next < 0) return;
     if (next >= questions.length) return finish();
@@ -62,7 +113,11 @@ export function Interview({
   }
 
   function finish() {
-    if (!rating) return; // rating gate — shouldn't happen (it's first + required)
+    cancelPendingAdvance();
+    if (!rating) {
+      setValidationError(REQUIRED_RATING_MESSAGE);
+      return;
+    }
     const built: InterviewAnswers = questions.map((question) => {
       const a = answers[question.id];
       const fallback: AnswerValue =
@@ -81,10 +136,17 @@ export function Interview({
   // Auto-advance for the quick single-choice steps.
   function pickAndAdvance(id: string, value: AnswerValue, labels?: string[]) {
     setAnswer(id, value, labels);
-    window.setTimeout(() => {
-      setDir(1);
-      setIndex((i) => Math.min(i + 1, questions.length - 1));
-    }, 240);
+    if (id === ratingQ?.id) setValidationError(null);
+    advanceTimer.current = replacePendingAdvance(
+      advanceTimer.current,
+      (timer) => window.clearTimeout(timer),
+      (advance) => window.setTimeout(advance, 240),
+      () => {
+        advanceTimer.current = null;
+        setDir(1);
+        setIndex((i) => Math.min(i + 1, questions.length - 1));
+      },
+    );
   }
 
   return (
@@ -120,6 +182,11 @@ export function Interview({
                 className="flex flex-col gap-6"
               >
                 <div className="flex flex-col gap-1.5">
+                  {index > 0 && rating > 0 && (
+                    <p className="text-sm font-medium text-primary">
+                      {ratingBranchHeading(rating)}
+                    </p>
+                  )}
                   <h2 className="font-heading text-2xl font-semibold tracking-tight text-balance">
                     {q.prompt}
                   </h2>
@@ -128,7 +195,7 @@ export function Interview({
                   )}
                   {q.type === "multi" && (
                     <p className="text-sm text-muted-foreground">
-                      Pick any that apply.
+                      Pick up to 3
                     </p>
                   )}
                 </div>
@@ -147,9 +214,9 @@ export function Interview({
         </CardContent>
       </Card>
 
-      {error && (
+      {(error || validationError) && (
         <p className="text-sm text-destructive" role="alert">
-          {error}
+          {error || validationError}
         </p>
       )}
 
@@ -166,7 +233,7 @@ export function Interview({
         </Button>
 
         {isLast ? (
-          <Button size="lg" onClick={finish} disabled={!rating || submitting}>
+          <Button size="lg" onClick={finish} disabled={submitting}>
             <Sparkles />
             {submitting ? "Writing…" : "Write my review"}
           </Button>
@@ -175,9 +242,13 @@ export function Interview({
             size="lg"
             variant={q.type === "rating" || q.type === "single" ? "ghost" : "default"}
             onClick={() => go(1)}
-            disabled={submitting}
+            disabled={submitting || (q.type === "rating" && !rating)}
           >
-            {q.type === "multi" || q.type === "text" ? "Next" : "Skip"}
+            {q.type === "rating"
+              ? "Continue"
+              : q.type === "multi" || q.type === "text"
+                ? "Next"
+                : "Skip"}
             <ArrowRight />
           </Button>
         )}
@@ -247,15 +318,12 @@ function QuestionInput({
 
   // multi
   const selected = Array.isArray(answer?.value) ? (answer!.value as string[]) : [];
-  function toggle(id: string, label: string) {
-    const next = selected.includes(id)
-      ? selected.filter((x) => x !== id)
-      : [...selected, id];
+  function toggle(id: string) {
+    const next = toggleCappedSelection(selected, id);
     const labels = options
       .filter((o) => next.includes(o.id))
       .map((o) => o.label);
     onMulti(next, labels);
-    void label;
   }
   return (
     <div className="flex flex-wrap gap-2">
@@ -263,7 +331,8 @@ function QuestionInput({
         <Chip
           key={o.id}
           selected={selected.includes(o.id)}
-          onClick={() => toggle(o.id, o.label)}
+          disabled={selected.length >= 3 && !selected.includes(o.id)}
+          onClick={() => toggle(o.id)}
         >
           {o.label}
         </Chip>
@@ -274,10 +343,12 @@ function QuestionInput({
 
 function Chip({
   selected,
+  disabled = false,
   onClick,
   children,
 }: {
   selected: boolean;
+  disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -285,10 +356,12 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={selected}
       className={cn(
         "rounded-full border px-4 py-2.5 text-sm font-medium transition-colors",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "disabled:cursor-not-allowed disabled:opacity-45",
         selected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-card text-foreground hover:bg-secondary hover:border-primary/30",
