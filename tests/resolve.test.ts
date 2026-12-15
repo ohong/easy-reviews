@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { parseMapsUrl, resolveMapsInput } from "@/lib/resolve";
+import {
+  isConfidentNameMatch,
+  parseMapsUrl,
+  resolveMapsInput,
+} from "@/lib/resolve";
 
 describe("parseMapsUrl", () => {
   test("query_place_id param wins (most reliable)", () => {
@@ -87,5 +91,41 @@ describe("resolveMapsInput (network-free paths)", () => {
     );
     expect(r.placeId).toBeUndefined();
     expect(r.reason?.toLowerCase()).toContain("directions");
+  });
+
+  test("a Maps search-results URL is rejected without a Places lookup", async () => {
+    let searched = false;
+    const r = await resolveMapsInput(
+      "https://www.google.com/maps/search/coffee/@37.77,-122.41,12z",
+      async () => {
+        searched = true;
+        return [];
+      },
+    );
+    expect(r.reason?.toLowerCase()).toContain("search results");
+    expect(searched).toBe(false);
+  });
+
+  test("a coordinates-only URL explicitly falls back to manual search", async () => {
+    const r = await resolveMapsInput(
+      "https://www.google.com/maps/@37.7749,-122.4194,15z",
+    );
+    expect(r).toEqual({ manualSearch: true });
+  });
+});
+
+describe("place-name confidence", () => {
+  test("normalizes case, punctuation, spacing, and harmless suffixes", () => {
+    expect(isConfidentNameMatch("Joe's  Pizza", "JOES PIZZA")).toBe(true);
+    expect(
+      isConfidentNameMatch("Blue Bottle Coffee", "Blue Bottle Coffee, Inc."),
+    ).toBe(true);
+  });
+
+  test("rejects renamed or weakly overlapping candidates", () => {
+    expect(isConfidentNameMatch("Tartine Bakery", "Tartine Manufactory")).toBe(
+      false,
+    );
+    expect(isConfidentNameMatch("Coffee", "Coffee Bar Downtown")).toBe(false);
   });
 });
