@@ -14,6 +14,7 @@ type SearchResponse =
 export type BusinessSearchState = {
   query: string;
   requestId: number;
+  settled: boolean;
   results: PlaceSuggestion[];
   error: string | null;
 };
@@ -25,6 +26,7 @@ export function changeSearchQuery(
   return {
     query,
     requestId: state.requestId + 1,
+    settled: false,
     results: [],
     error: null,
   };
@@ -37,9 +39,18 @@ export function applySearchResponse(
 ): BusinessSearchState {
   if (requestId !== state.requestId) return state;
   if (response.ok) {
-    return { ...state, results: response.suggestions, error: null };
+    return { ...state, settled: true, results: response.suggestions, error: null };
   }
-  return { ...state, results: [], error: response.error };
+  return { ...state, settled: true, results: [], error: response.error };
+}
+
+export function shouldShowEmptyState(state: BusinessSearchState) {
+  return (
+    state.settled &&
+    state.query.trim().length >= 2 &&
+    state.results.length === 0 &&
+    state.error === null
+  );
 }
 
 export function BusinessSearch({
@@ -54,6 +65,7 @@ export function BusinessSearch({
   const [search, setSearch] = useState<BusinessSearchState>({
     query: initialQuery,
     requestId: 0,
+    settled: false,
     results: [],
     error: null,
   });
@@ -133,10 +145,7 @@ export function BusinessSearch({
       )}
 
       {/* Empty state */}
-      {search.query.trim().length >= 2 &&
-        !pending &&
-        search.results.length === 0 &&
-        !search.error && (
+      {!pending && shouldShowEmptyState(search) && (
         <p className="px-1 text-sm text-muted-foreground">
           No matches yet — keep typing.
         </p>
