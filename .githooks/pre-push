@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs the fast checks before every push. This replaces hosted CI.
+# Skip once in an emergency with: git push --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+exec bun run verify
