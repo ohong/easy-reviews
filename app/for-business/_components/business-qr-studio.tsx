@@ -135,6 +135,27 @@ export function BusinessQrStudio({ signsEnabled }: { signsEnabled: boolean }) {
       {/* QR result */}
       {!pending && qr && qr.ok && (
         <>
+          <div className="rounded-2xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">Keep review requests fair</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>Offer this path regardless of the sentiment you expect.</li>
+              <li>Do not offer incentives or rewards.</li>
+              <li>Do not pressure customers while they are on the premises.</li>
+              <li>
+                Do not require a rating or review, or ask for specific wording.
+              </li>
+            </ul>
+            <Link
+              href="https://support.google.com/business/answer/7400114"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              Read Google&apos;s review policy
+              <ExternalLink className="size-3.5" />
+            </Link>
+          </div>
+
           <Card className="items-center gap-5 p-6">
             {/* PNG data URL — fixed intrinsic size; unoptimized (data URI). */}
             <Image

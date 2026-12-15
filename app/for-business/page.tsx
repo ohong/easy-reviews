@@ -6,7 +6,7 @@ import { BusinessQrStudio } from "./_components/business-qr-studio";
 export const metadata: Metadata = {
   title: "For businesses",
   description:
-    "Find your business and get a printable QR code that turns happy customers into honest, well-written Google reviews in under a minute.",
+    "Find your business and get a printable QR code that helps customers leave honest, well-written Google reviews in under a minute.",
 };
 
 export default function ForBusinessPage() {
@@ -21,8 +21,8 @@ export default function ForBusinessPage() {
 
           <div className="flex flex-col gap-2">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">
-              Get reviews from{" "}
-              <span className="italic text-primary">happy customers</span>
+              Invite customers to share{" "}
+              <span className="italic text-primary">an honest review</span>
             </h1>
             <p className="max-w-md text-sm text-muted-foreground text-pretty">
               Find your business below to get a printable QR code and a link.
