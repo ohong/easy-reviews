@@ -78,3 +78,13 @@ export function ratingBranch(rating: number): RatingBranch {
   if (rating <= 2) return "negative";
   return "mixed";
 }
+
+const RATING_BRANCH_HEADINGS: Record<RatingBranch, string> = {
+  positive: "What made it good?",
+  mixed: "What worked, and what didn't?",
+  negative: "What went wrong?",
+};
+
+export function ratingBranchHeading(rating: number): string {
+  return RATING_BRANCH_HEADINGS[ratingBranch(rating)];
+}
