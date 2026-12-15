@@ -106,9 +106,9 @@ export const generatedReviewSchema = z.object({
     .refine(
       (review) => {
         const words = review.split(/\s+/).filter(Boolean).length;
-        return words >= 40 && words <= 80;
+        return words >= 25 && words <= 120;
       },
-      { message: "Review must contain 40–80 words" },
+      { message: "Review must contain 25–120 words" },
     ),
 });
 

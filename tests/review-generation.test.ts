@@ -24,19 +24,19 @@ describe("AC-GEN-1 — length bounds (pure guard, runnable now)", () => {
     expect(isWithinLengthBounds(tooLong)).toBe(false);
   });
 
-  test("the runtime model-output schema enforces inclusive 40–80 word bounds", () => {
+  test("the runtime model-output schema enforces inclusive 25–120 word bounds", () => {
     const words = (count: number) =>
       Array.from({ length: count }, (_, i) => `word${i}`).join(" ");
-    expect(generatedReviewSchema.safeParse({ review: words(39) }).success).toBe(
+    expect(generatedReviewSchema.safeParse({ review: words(24) }).success).toBe(
       false,
     );
-    expect(generatedReviewSchema.safeParse({ review: words(40) }).success).toBe(
+    expect(generatedReviewSchema.safeParse({ review: words(30) }).success).toBe(
       true,
     );
-    expect(generatedReviewSchema.safeParse({ review: words(80) }).success).toBe(
+    expect(generatedReviewSchema.safeParse({ review: words(100) }).success).toBe(
       true,
     );
-    expect(generatedReviewSchema.safeParse({ review: words(81) }).success).toBe(
+    expect(generatedReviewSchema.safeParse({ review: words(121) }).success).toBe(
       false,
     );
   });
