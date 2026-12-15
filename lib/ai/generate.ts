@@ -206,8 +206,8 @@ export async function generateQuestionSet(
 
 /**
  * Enforce the question-set contract regardless of what the model emitted:
- * exactly one rating gate first, then up to 4 non-rating follow-ups (any stray
- * model-emitted rating is dropped), so 2–5 questions total. Pure → unit-tested.
+ * exactly one rating gate first, then 3–4 non-rating follow-ups (any stray
+ * model-emitted rating is dropped). Pure → unit-tested.
  */
 export function finalizeQuestionSet(
   businessName: string,
@@ -222,6 +222,9 @@ export function finalizeQuestionSet(
   const followups = generatedQuestions
     .filter((q) => q.type !== "rating")
     .slice(0, 4);
+  if (followups.length < 3) {
+    throw new Error("A question set requires 3–4 follow-up questions");
+  }
   return {
     businessName,
     category,
