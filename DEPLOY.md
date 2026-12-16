@@ -4,7 +4,9 @@
 
 [Easy Reviews](https://easy-reviews.oscar-hong2015.workers.dev/) runs on Workers Static Assets in the Side Projects account. Cloudflare serves files and sends page navigation to the app shell. The browser builds review drafts and QR codes. The site has no provider keys. It calls a separate Worker for Google Maps autocomplete. [Cloudflare does not charge for static asset requests or storage](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
 
-Run these commands from the repository root with Bun and an authenticated Cloudflare CLI session.
+Every push to `main` triggers [production deployment](.github/workflows/production.yml). GitHub Actions verifies the code, publishes autocomplete and the site, then checks the live revision, HTML, health and input validation. Retry the latest main commit from Actions if needed. The main-only production environment holds two Individual Workers Editor secrets, `CF_SITE_TOKEN` and `CF_PLACES_TOKEN`, each limited to its own Worker. Rotate them under each Worker’s Settings → Builds.
+
+For a manual site-only release, run these commands from the repository root with Bun and an authenticated Cloudflare CLI session.
 
 ```sh
 bun run typecheck
@@ -20,7 +22,7 @@ After publishing, open [the example](https://easy-reviews.oscar-hong2015.workers
 
 ## Google Maps autocomplete
 
-The separate `easy-reviews-places` Worker accepts plain-text POSTs to `/autocomplete` from the production origin. If that origin changes, update both the Worker and the browser adapter. Build with `bun build cloudflare/search/worker.ts --target=browser --outfile=out/search.mjs` and upload the ES module to the search Worker only. Preserve these bindings on updates.
+The separate `easy-reviews-places` Worker accepts plain-text POSTs to `/autocomplete` from the production origin. If that origin changes, update both the Worker and the browser adapter. Run `bun cloudflare/search/deploy.mjs` with CLOUDFLARE_ACCOUNT_ID and the autocomplete Worker’s CLOUDFLARE_API_TOKEN for manual updates. Preserve these bindings on updates.
 
 - `PLACES_KEY` is a Worker secret restricted to Places API (New) in Google Cloud. Never bundle it into the site.
 - `USAGE` points to D1 database `easy-reviews-usage`. Initialize a new database with [schema.sql](cloudflare/search/schema.sql). The Worker reserves a slot before each call, up to 5,000 per UTC month. It stores no queries. Google billing allowances are shared across projects.
