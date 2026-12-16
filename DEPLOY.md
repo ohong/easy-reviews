@@ -1,14 +1,41 @@
-# Deploying easy-reviews
+# Deploying Easy Reviews
 
-Production target: **`https://reviews.bakeoff.app`** on the shared EC2 host
+## Cloudflare production
+
+[Easy Reviews](https://easy-reviews.oscar-hong2015.workers.dev/) runs on Workers Static Assets in the Side Projects account. Cloudflare serves files and sends page navigation to the app shell. The browser builds review drafts and QR codes. The site has no provider keys. It calls a separate Worker for Google Maps autocomplete. [Cloudflare does not charge for static asset requests or storage](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
+
+Run these commands from the repository root with Bun and an authenticated Cloudflare CLI session.
+
+```sh
+bun run typecheck
+bun test
+release=$(bun cloudflare/build.mjs) &&
+  bunx cf@1.1.0 deploy "$release" --dry-run &&
+  bunx cf@1.1.0 deploy "$release"
+```
+
+Each build writes a fresh directory under `out/`. Deploy only the printed release directory. The browser adapter in [cloudflare/browser.tsx](cloudflare/browser.tsx) provides the local equivalents of the server actions. Keep the server-only AI and history features disabled in the static entry point.
+
+After publishing, open [the example](https://easy-reviews.oscar-hong2015.workers.dev/review/example) and generate a draft. Then create a business QR code and open its customer preview to check the name, public origin, and routing.
+
+## Google Maps autocomplete
+
+The separate `easy-reviews-places` Worker accepts plain-text POSTs to `/autocomplete` from the production origin. If that origin changes, update both the Worker and the browser adapter. Build with `bun build cloudflare/search/worker.ts --target=browser --outfile=out/search.mjs` and upload the ES module to the search Worker only. Preserve these bindings on updates.
+
+- `PLACES_KEY` is a Worker secret restricted to Places API (New) in Google Cloud. Never bundle it into the site.
+- `USAGE` points to D1 database `easy-reviews-usage`. Initialize a new database with [schema.sql](cloudflare/search/schema.sql). The Worker reserves a slot before each call, up to 5,000 per UTC month. It stores no queries. Google billing allowances are shared across projects.
+- `SEARCH_RATE` is a Cloudflare rate limit binding with namespace 53829452, limit 30 per 60 seconds per IP per location.
+
+Verify by typing a name on the live site and selecting an address. Confirm the review URL uses the listing ID. Manual entry remains available if the provider fails or either limit is reached.
+
+## Previous server deployment
+
+The previous address was **`https://reviews.bakeoff.app`** on the shared EC2 host
 `i-0fd85db46ec5ce6e3` (Amazon Linux 2023, **ARM64 / Graviton**, public IP
 `50.17.25.115`). The host's conventions are documented on the box at
 `/opt/apps/readme.md` — this file is the easy-reviews-specific runbook on top of it.
 
-> **Status:** ✅ DEPLOYED and live at https://reviews.bakeoff.app (first deploy
-> 2026-06-13, image tag `ce5f8d7`). For subsequent updates use **§4 Routine
-> deploy**. §3 documents the first-time setup (already done).
-> **Before real launch:** enable backups (§6) + do one restore drill.
+The remaining sections describe that separate deployment. Cloudflare releases leave its data and DNS untouched.
 
 ---
 

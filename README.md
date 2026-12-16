@@ -1,18 +1,16 @@
 # Easy Reviews
 
-**Leave a review they'll remember — in under a minute.**
+[Open Easy Reviews](https://easy-reviews.oscar-hong2015.workers.dev/)
 
-Most people never review the places they love. The blank review box is too much friction, and small businesses are left begging for the feedback that keeps their lights on. Easy Reviews turns a 60-second conversational interview into a polished Google review you post yourself — a quick way to support your favourite local spots without staring down an empty text field.
+Easy Reviews turns a few answers about a visit into a Google review you can edit and post yourself.
 
-## The problem it solves
+1. Enter a business name or paste a Google Maps place link on the home page. Customers with a business QR code can start at the rating.
+2. Rate your visit. Choose up to three details and add an optional note. With Google Places and Anthropic configured, verified listings can also use a tailored interview.
+3. Edit your draft, rephrase it, or change your answers. Copy it into Google and set your stars. When the business came from a name alone, select its listing in Maps first.
 
-There's a gap between *wanting* to support a business and *actually* writing a review. Easy Reviews closes it:
+Try the practice flow at `/review/example`. It has no posting link. Business owners can create a shareable link and print or download a QR code at `/for-business`.
 
-1. **Entry** — paste a Google Maps URL, or scan a QR code the business hands you (`/review?placeId=…`).
-2. **Confirm** — the app resolves the listing and shows a confirmation card so a mis-match is caught before any work.
-3. **Interview** — a 4–5 question multiple-choice interview, tailored to the business category and its recent reviews. The first question is always an overall 1–5 rating; the rest branch on it.
-4. **Generate** — Claude writes one short review (≈40–80 words) grounded *strictly* in your answers, with tone matched to your rating.
-5. **Edit & post** — tweak the text inline or regenerate, then **Copy & open Google** to paste it into Google's review dialog and set your stars.
+On the public Cloudflare site, type three characters to see Google Maps matches. Select a branch by address or use the typed name to continue manually. A separate Worker handles autocomplete for reviews and business QR codes. Drafts stay in your browser until you leave. Tailored AI interviews and saved history require the separate server deployment.
 
 ## Why it isn't fake-review spam
 
@@ -29,12 +27,12 @@ This is **writing assistance, not fabrication** — and that distinction is the 
 | Framework | Next.js 16 (App Router, React 19), TypeScript strict |
 | Database | SQLite via Drizzle ORM (`better-sqlite3`) |
 | Auth | Better Auth (Google OAuth), anonymous-first |
-| UI | Tailwind CSS v4 + shadcn/ui + Motion (interview stepper) |
+| UI | Tailwind CSS v4 + shadcn/ui |
 | Reviews & questions | Anthropic Claude (Messages API) |
 | Business data | Google Places API (New) — resolution, details, autocomplete |
 | QR codes | `qrcode` |
 | Runtime / tooling | Bun |
-| Deploy | Docker (`node:22`) + Caddy, with Litestream for SQLite backup |
+| Deploy | [Cloudflare Workers Static Assets](DEPLOY.md) for the public site. Next.js and SQLite for the server edition. |
 
 Server Components handle reads, Server Actions handle writes, and all secrets + DB access live in a `server-only` data layer (`lib/`). Every input is validated with Zod.
 
@@ -52,15 +50,15 @@ bun run lint                             # eslint
 
 ### Environment
 
-Create a `.env` file. The landing page and `next build` work with no keys; each feature fails loudly with an actionable error if its key is missing.
+Create a `.env` file. The quick interview works without keys. It assembles a draft in the browser from the rating, selected details, and note. Only the provider-backed flow saves drafts in SQLite.
 
 | Variable | Purpose |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Question-set + review generation (required for the core flow) |
+| `ANTHROPIC_API_KEY` | Optional tailored interviews and review writing for verified listings |
 | `ANTHROPIC_MODEL` | Defaults to `claude-opus-4-8` |
-| `GOOGLE_API_KEY` | Places API (New) — enable for business resolution/details |
+| `GOOGLE_API_KEY` | Optional Places API (New) for autocomplete, listing details, and direct review links |
 | `DATABASE_URL` | Defaults to `file:./data/app.db` |
-| `NEXT_PUBLIC_APP_URL` | Public base URL for copy/QR links |
+| `NEXT_PUBLIC_APP_URL` | Set to your public origin before printing QR codes. Defaults to localhost:3000 |
 | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional — enables Google login + saved history |
 
 ## Project layout
