@@ -4,6 +4,7 @@ import { prepareInterview, getStoredBusiness } from "@/lib/services/interview";
 import { getPlaceSummary } from "@/lib/places";
 import { generateReview } from "@/lib/ai/generate";
 import {
+  assertOwner,
   saveReview,
   getReview,
   replaceReviewText,
@@ -81,6 +82,8 @@ export async function regenerateReviewAction(input: {
   try {
     const review = await getReview(input.reviewId);
     if (!review) return { ok: false, error: "We couldn't find that review." };
+    const userId = await getOptionalUserId();
+    assertOwner(review, {userId, sessionId: input.sessionId});
     const business = await businessFor(review.placeId);
     const text = await generateReview({
       business,
@@ -88,7 +91,6 @@ export async function regenerateReviewAction(input: {
       answers: review.answers,
       avoid: input.avoid ?? review.finalText,
     });
-    const userId = await getOptionalUserId();
     await replaceReviewText(input.reviewId, text, {
       userId,
       sessionId: input.sessionId,

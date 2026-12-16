@@ -1,15 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Check, Copy, ExternalLink, RefreshCw, Leaf } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
+import Link from "next/link";
+import { useRef, useState, useTransition } from "react";
+import { Icon } from "@/components/ui/icon";
 import { StarDisplay } from "@/components/ui/star-rating";
-import { Stepper } from "@/components/ui/stepper";
-import { writeReviewUrl } from "@/lib/types";
+import { writeReviewUrl, type InterviewAnswers } from "@/lib/types";
+import { quickDraft } from "@/lib/quick-review";
 import { getSessionId } from "@/lib/session";
+import type { PlaceChoice } from "@/app/actions";
 import {
   markHandoffAttemptedAction,
   regenerateReviewAction,
@@ -18,203 +16,173 @@ import {
 
 export function Result({
   reviewId,
-  placeId,
+  place,
   initialText,
   rating,
-  businessName,
+  answers,
+  example,
+  onBack,
 }: {
-  reviewId: string;
-  placeId: string;
+  reviewId?: string;
+  place: PlaceChoice;
   initialText: string;
   rating: number;
-  businessName: string;
+  answers: InterviewAnswers;
+  example: boolean;
+  onBack: () => void;
 }) {
   const [text, setText] = useState(initialText);
-  const [regenerating, startRegen] = useTransition();
-  const [copied, setCopied] = useState(false);
+  const [alternate, setAlternate] = useState(false);
+  const [undo, setUndo] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const [error, setError] = useState("");
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const url = place.placeId
+    ? writeReviewUrl(place.placeId)
+    : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place.mainText);
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-
-  function regenerate() {
-    startRegen(async () => {
-      const res = await regenerateReviewAction({
-        reviewId,
-        sessionId: getSessionId(),
-        avoid: text,
-      });
-      if (res.ok) {
-        setText(res.text);
-        setCopied(false);
-        toast.success("Here's a fresh take.");
-      } else {
-        toast.error(res.error || "Couldn't regenerate — try again.");
-      }
-    });
+  function change(value: string) {
+    setText(value);
+    setStatus("idle");
+    setError("");
   }
 
-  function persist() {
-    void saveFinalTextAction({
-      reviewId,
-      finalText: text,
-      sessionId: getSessionId(),
+  async function persist(value: string) {
+    if (!reviewId) return;
+    try {
+      const result = await saveFinalTextAction({
+        reviewId,
+        finalText: value,
+        sessionId: getSessionId(),
+      });
+      if (!result.ok) setError(result.error);
+    } catch {
+      setError("Your changes couldn’t be saved. You can still copy the text.");
+    }
+  }
+
+  function rewrite() {
+    startTransition(async () => {
+      try {
+        if (reviewId) {
+          const res = await regenerateReviewAction({
+            reviewId,
+            sessionId: getSessionId(),
+            avoid: text,
+          });
+          if (!res.ok) return setError(res.error);
+          change(res.text);
+        } else {
+          change(quickDraft(place.mainText, rating, answers, !alternate));
+          setAlternate(!alternate);
+        }
+        setUndo(text);
+      } catch {
+        setError("Couldn’t rewrite this time. Try again.");
+      }
     });
   }
 
   async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      toast.success("Copied! Paste it into Google and set your stars.");
     } catch {
-      toast.error("Couldn't copy automatically — select the text and copy it.");
+      editor.current?.select();
+      setStatus("manual");
+      return;
+    }
+    setStatus("copied");
+  }
+
+  async function copy() {
+    // Both APIs need the original click, before the clipboard promise settles.
+    void copyText();
+    if (example) return;
+    window.open(url, "_blank", "noopener,noreferrer");
+    if (reviewId) {
+      await persist(text);
+      await markHandoffAttemptedAction({ reviewId, sessionId: getSessionId() }).catch(() => {});
     }
   }
 
-  function copyAndOpen() {
-    // Opening a tab consumes transient user activation needed by the clipboard.
-    void copyText();
-    window.open(writeReviewUrl(placeId), "_blank", "noopener,noreferrer");
-    persist();
-    void markHandoffAttemptedAction({ reviewId, sessionId: getSessionId() });
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
-      <Stepper current={copied ? "post" : "review"} />
-
-      {/* Heading */}
-      <div className="flex flex-col gap-1.5">
-        {copied ? (
-          <>
-            <h1 className="font-heading text-4xl font-semibold tracking-tight leading-tight sm:text-5xl">
-              Your review{" "}
-              <span className="italic text-primary">is ready.</span>
-            </h1>
-            <p className="text-muted-foreground">
-              Copy it, open Google Maps, and post it yourself.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-              Here&apos;s your{" "}
-              <span className="italic text-primary">draft.</span>
-            </h1>
-            <p className="text-muted-foreground">
-              Built from your answers.
-            </p>
-          </>
-        )}
+    <div className="step">
+      <h1 className="question">
+        Your <em>draft</em>
+      </h1>
+      <div className="my-3">
+        <StarDisplay value={rating} />
       </div>
-
-      {/* Business header + review card */}
-      <Card className="rounded-2xl bg-card shadow-card ring-1 ring-border/70">
-        <CardContent className="flex flex-col gap-4 p-5">
-          {/* Business row */}
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-soft">
-              <Leaf className="size-5" />
-            </span>
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="font-heading text-lg leading-tight font-semibold truncate">
-                {businessName}
-              </span>
-              <div className="flex items-center gap-1.5 text-sm">
-                <StarDisplay value={rating} size={15} />
-                <span className="text-muted-foreground text-xs">
-                  suggested rating
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Editable review text */}
-          <div className="flex flex-col gap-1.5">
-            <Textarea
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setCopied(false);
+      <textarea
+        className="writing"
+        aria-label="Your review"
+        ref={editor}
+        rows={5}
+        maxLength={2000}
+        readOnly={pending}
+        value={text}
+        onChange={(e) => {
+          change(e.target.value);
+          setUndo(undefined);
+        }}
+        onBlur={() => void persist(text)}
+      />
+      <div className="my-2 flex flex-wrap items-center justify-between gap-x-2">
+        <button className="quiet" disabled={pending} onClick={onBack}>
+          <Icon name="arrow" className="size-4 rotate-180" />
+          Edit answers
+        </button>
+        <div className="flex gap-4">
+          {undo !== undefined && (
+            <button
+              className="quiet"
+              onClick={() => {
+                change(undo);
+                void persist(undo);
+                setUndo(undefined);
+                setAlternate(!alternate);
               }}
-              onBlur={persist}
-              className="min-h-40 text-base leading-relaxed bg-secondary/40 border-border/60"
-              aria-label="Your review"
-              maxLength={1500}
-            />
-            <div className="flex justify-end text-xs text-muted-foreground">
-              {words} words
-            </div>
-          </div>
-
-          {/* Tone / style buttons row */}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={regenerate}
-              disabled={regenerating}
+              disabled={pending}
             >
-              <RefreshCw className={regenerating ? "animate-spin" : undefined} />
-              {regenerating ? "Rewriting…" : "Shorter"}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={regenerate}
-              disabled={regenerating}
-            >
-              More casual
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={regenerate}
-              disabled={regenerating}
-            >
-              Reset
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Primary CTA */}
-      <Button
-        size="lg"
-        onClick={copyAndOpen}
-        disabled={!text.trim()}
-        className="w-full"
-      >
-        {copied ? <Check /> : <Copy />}
-        {copied ? "Copy review again" : "Continue to share →"}
-        {!copied && <ExternalLink className="opacity-70" />}
-      </Button>
-
-      {/* Post instructions — shown after copy */}
-      {copied && (
-        <Card className="rounded-2xl bg-card shadow-card ring-1 ring-border/70">
-          <CardContent className="flex flex-col gap-4 p-5">
-            <h2 className="font-heading text-base font-semibold">
-              How to post in 3 simple steps
-            </h2>
-            <ol className="flex flex-col gap-3">
-              {[
-                { n: 1, text: "Open Google Maps" },
-                { n: 2, text: "Paste your review" },
-                { n: 3, text: "Post it" },
-              ].map(({ n, text: stepText }) => (
-                <li key={n} className="flex items-start gap-3">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold">
-                    {n}
-                  </span>
-                  <span className="pt-0.5 text-sm text-foreground">{stepText}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-xs text-muted-foreground">
-              No accounts. No auto-posting. You&apos;re in control.
-            </p>
-          </CardContent>
-        </Card>
+              Undo
+            </button>
+          )}
+          <button className="quiet" onClick={rewrite} disabled={pending}>
+            <Icon name="retry" className="size-4" />
+            {pending ? "Rewriting…" : "Rephrase"}
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="mb-4 text-destructive">
+          {error}
+        </p>
+      )}
+      <button className="primary-action w-full" onClick={copy} disabled={!text.trim() || pending}>
+        <Icon name={status === "copied" ? "check" : "copy"} />
+        {example ? (status === "copied" ? "Copied" : "Copy example") : "Copy & open Google Maps"}
+      </button>
+      <p className="mt-4 text-sm text-muted-foreground" role="status">
+        {status === "manual"
+          ? "Copy the selected text manually."
+          : example
+            ? "This is a practice draft. Nothing will be posted."
+            : (status === "copied" ? "Copied. " : "") +
+              (place.placeId
+                ? "Paste your review and set your stars on Google."
+                : "Choose the right listing in Maps, then paste your review and set your stars.")}
+      </p>
+      {example ? (
+        <Link href="/" className="quiet mt-2">
+          Review a real place <Icon name="arrow" />
+        </Link>
+      ) : (
+        status !== "idle" && (
+          <a className="quiet mt-2" href={url} target="_blank" rel="noopener noreferrer">
+            Open Google Maps <Icon name="external" className="size-4" />
+          </a>
+        )
       )}
     </div>
   );

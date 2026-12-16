@@ -1,3 +1,5 @@
+import { quickDraft, quickQuestions } from "@/lib/quick-review";
+import type { InterviewAnswers } from "@/lib/types";
 // §4 Review generation & integrity (the non-negotiable core).
 // The pure guards run NOW. The model-output scenarios are test.todo until the
 // generation service is wired — at which point each todo gets the real call +
@@ -90,4 +92,34 @@ describe("AC-GEN — model output (integration)", () => {
   test.todo("AC-GEN-6: two answer sets do not produce structurally identical drafts", () => {});
   test.todo("AC-GEN-7: regenerate yields a different draft still meeting GEN-1/-2/-3", () => {});
   test.todo("AC-GEN-8: generation failure shows recoverable error, answers preserved, logged", () => {});
+});
+
+
+describe("Quick review without provider keys", () => {
+  test("mixed feedback keeps both sides and the note across rewrites", () => {
+    const answers: InterviewAnswers = [
+      { questionId: "details", prompt: "What stood out?", type: "multi", value: ["slow", "coffee"] },
+      { questionId: "note", prompt: "Anything else?", type: "text", value: "The patio was quiet." },
+    ];
+    const draft = quickDraft("West Café", 3, answers);
+    const rewrite = quickDraft("West Café", 3, answers, true);
+    expect(draft).not.toBe(rewrite);
+    for (const text of [draft, rewrite]) {
+      expect(text).toContain("coffee was excellent, but I had to wait a long time");
+      expect(text).toContain("The patio was quiet.");
+      expect(text).not.toContain("staff");
+    }
+  });
+
+  test("a negative rating alone adds no claims about the visit", () => {
+    expect(quickDraft("West Café", 2, [])).toBe("I was disappointed with my visit to West Café.");
+  });
+
+  test("only offer details appropriate to the rating and business", () => {
+    const options = (name: string, rating: number) => quickQuestions(name, rating).questions[1].options?.map(o => o.label);
+    expect(options("West Café", 5)).toContain("Great coffee");
+    expect(options("West Café", 1)).not.toContain("Great coffee");
+    expect(options("West Café", 1)).toContain("Long wait");
+    expect(options("West Salon", 5)).not.toContain("Great coffee");
+  });
 });

@@ -1,4 +1,6 @@
 import "server-only";
+import { suggestionsFrom, type Predictions, type PlaceSuggestion } from "./autocomplete";
+export type { PlaceSuggestion } from "./autocomplete";
 import { requireGoogleKey } from "@/lib/env";
 import type { ResolvedBusiness } from "@/lib/types";
 
@@ -41,13 +43,6 @@ export interface PlaceReview {
 
 export interface PlaceDetails extends ResolvedBusiness {
   reviews: PlaceReview[];
-}
-
-export interface PlaceSuggestion {
-  placeId: string;
-  mainText: string;
-  secondaryText: string | null;
-  fullText: string;
 }
 
 type LocalizedText = { text?: string } | undefined;
@@ -217,18 +212,7 @@ export async function autocompletePlaces(
   opts: { bias?: LocationBias; sessionToken?: string } = {},
 ): Promise<PlaceSuggestion[]> {
   if (!input.trim()) return [];
-  const data = await placesFetch<{
-    suggestions?: Array<{
-      placePrediction?: {
-        placeId?: string;
-        text?: { text?: string };
-        structuredFormat?: {
-          mainText?: { text?: string };
-          secondaryText?: { text?: string };
-        };
-      };
-    }>;
-  }>("/places:autocomplete", {
+  const data = await placesFetch<Predictions>("/places:autocomplete", {
     method: "POST",
     body: {
       input,
@@ -238,13 +222,5 @@ export async function autocompletePlaces(
     },
   });
 
-  return (data.suggestions ?? [])
-    .map((s) => s.placePrediction)
-    .filter((p): p is NonNullable<typeof p> => Boolean(p?.placeId))
-    .map((p) => ({
-      placeId: p.placeId!,
-      mainText: p.structuredFormat?.mainText?.text ?? p.text?.text ?? "",
-      secondaryText: p.structuredFormat?.secondaryText?.text ?? null,
-      fullText: p.text?.text ?? p.structuredFormat?.mainText?.text ?? "",
-    }));
+  return suggestionsFrom(data);
 }

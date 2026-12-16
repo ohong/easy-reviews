@@ -129,3 +129,19 @@ describe("place-name confidence", () => {
     expect(isConfidentNameMatch("Coffee", "Coffee Bar Downtown")).toBe(false);
   });
 });
+
+describe("Google Maps entry", () => {
+  test("a shared place link retains a readable name for manual drafting", async () => {
+    const result = await resolveMapsInput("https://www.google.ca/maps/search/?api=1&query=Moss%20%26%20Co&query_place_id=ChIJ123");
+    expect(result).toEqual({placeId:"ChIJ123", query:"Moss & Co"});
+  });
+
+  test("a results page or unrelated host cannot select a business", async () => {
+    for (const url of ["https://www.google.com/maps/search/coffee", "https://example.com/maps/place/Cafe"]) {
+      const result = await resolveMapsInput(url);
+      expect(result.reason).toBeTruthy();
+      expect(result.placeId).toBeUndefined();
+      expect(result.query).toBeUndefined();
+    }
+  });
+});

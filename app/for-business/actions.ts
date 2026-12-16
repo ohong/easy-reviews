@@ -12,29 +12,34 @@ import { generateSign } from "@/lib/services/signs";
  * SVG string (for crisp print at any size).
  */
 
-const placeIdSchema = z.string().min(1).max(300);
+const destination = z.union([
+  z.object({ placeId: z.string().regex(/^[A-Za-z0-9_-]{1,300}$/) }),
+  z.object({ name: z.string().trim().min(1).max(200) }),
+]);
 
 export type QrResult =
   | { ok: true; url: string; png: string; svg: string }
   | { ok: false; error: string };
 
-export async function generateQrAction(placeId: string): Promise<QrResult> {
-  const parsed = placeIdSchema.safeParse(placeId.trim());
+export async function generateQrAction(input: z.input<typeof destination>): Promise<QrResult> {
+  const parsed = destination.safeParse(input);
   if (!parsed.success) return { ok: false, error: "That business id looks off." };
 
-  // Spec-shaped link; /review normalizes it to /review/[placeId] (QR = no confirm).
-  const url = `${appUrl}/review?placeId=${encodeURIComponent(parsed.data)}`;
+  const url =
+    "placeId" in parsed.data
+      ? appUrl + "/review?placeId=" + encodeURIComponent(parsed.data.placeId)
+      : appUrl + "/review/manual?name=" + encodeURIComponent(parsed.data.name);
 
   try {
     const [png, svg] = await Promise.all([
       QRCode.toDataURL(url, {
-        margin: 2,
+        margin: 4,
         width: 640,
         errorCorrectionLevel: "M",
       }),
       QRCode.toString(url, {
         type: "svg",
-        margin: 2,
+        margin: 4,
         errorCorrectionLevel: "M",
       }),
     ]);
@@ -52,13 +57,9 @@ export async function generateQrAction(placeId: string): Promise<QrResult> {
 
 const businessNameSchema = z.string().trim().min(1).max(200);
 
-export type SignResult =
-  | { ok: true; png: string }
-  | { ok: false; error: string };
+export type SignResult = { ok: true; png: string } | { ok: false; error: string };
 
-export async function generateSignAction(
-  businessName: string,
-): Promise<SignResult> {
+export async function generateSignAction(businessName: string): Promise<SignResult> {
   if (!features.imageGeneration) {
     return {
       ok: false,

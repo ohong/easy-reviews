@@ -1,23 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
+import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { StarRating } from "@/components/ui/star-rating";
-import { Stepper } from "@/components/ui/stepper";
-import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import type {
-  AnswerValue,
-  InterviewAnswers,
-  Question,
-  QuestionSet,
-} from "@/lib/types";
-import { ratingBranchHeading } from "@/lib/types";
+import { Icon } from "@/components/ui/icon";
+import { quickQuestions } from "@/lib/quick-review";
+import type { AnswerValue, InterviewAnswers, QuestionSet } from "@/lib/types";
 
+import { ratingBranchHeading } from "@/lib/types";
 export interface StoredAnswer {
   value: AnswerValue;
   labels?: string[];
@@ -32,11 +22,7 @@ export function recordAnswer(
   return { ...answers, [id]: { value, labels } };
 }
 
-export function toggleCappedSelection(
-  selected: string[],
-  id: string,
-  cap = 3,
-): string[] {
+export function toggleCappedSelection(selected: string[], id: string, cap = 3): string[] {
   if (selected.includes(id)) return selected.filter((value) => value !== id);
   if (selected.length >= cap) return selected;
   return [...selected, id];
@@ -52,322 +38,232 @@ export function replacePendingAdvance<T>(
   return schedule(advance);
 }
 
-export const REQUIRED_RATING_MESSAGE =
-  "Add at least a rating so we have something to work from.";
-
-const slide = {
-  enter: (dir: number) => ({ x: dir >= 0 ? 64 : -64, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir >= 0 ? -64 : 64, opacity: 0 }),
-};
+export const REQUIRED_RATING_MESSAGE = "Add at least a rating so we have something to work from.";
 
 export function Interview({
+  name,
+  category,
   questionSet,
   onComplete,
-  submitting = false,
+  submitting,
   error,
+  preparing,
+  useQuick,
 }: {
-  questionSet: QuestionSet;
+  name: string;
+  category: string;
+  questionSet?: QuestionSet;
   onComplete: (answers: InterviewAnswers, rating: number) => void;
-  submitting?: boolean;
-  error?: string | null;
+  submitting: boolean;
+  error: string;
+  preparing: boolean;
+  useQuick: () => void;
 }) {
-  const questions = questionSet.questions;
   const [index, setIndex] = useState(0);
-  const [dir, setDir] = useState(1);
-  const [answers, setAnswers] = useState<Record<string, StoredAnswer>>({});
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const advanceTimer = useRef<number | null>(null);
-
-  const q = questions[index];
-  const isLast = index === questions.length - 1;
-  const ratingQ = questions.find((x) => x.type === "rating");
-  const rating = ratingQ ? Number(answers[ratingQ.id]?.value ?? 0) : 0;
-
+  const [rating, setRating] = useState(0);
+  const [values, setValues] = useState<Record<string, StoredAnswer>>({});
+  const advance = useRef<number | null>(null);
+  function cancelAdvance() {
+    if (advance.current !== null) window.clearTimeout(advance.current);
+    advance.current = null;
+  }
   useEffect(
     () => () => {
-      if (advanceTimer.current !== null) {
-        window.clearTimeout(advanceTimer.current);
-      }
+      if (advance.current !== null) window.clearTimeout(advance.current);
     },
     [],
   );
+  const [note, setNote] = useState("");
+  const { questions } = questionSet ?? quickQuestions(name, rating, category);
+  const q = questions[index];
+  const last = index === questions.length - 1;
+  const value = values[q.id]?.value;
+  const selected = Array.isArray(value) ? value : [];
 
-  function setAnswer(id: string, value: AnswerValue, labels?: string[]) {
-    setAnswers((prev) => recordAnswer(prev, id, value, labels));
-  }
-
-  function cancelPendingAdvance() {
-    if (advanceTimer.current === null) return;
-    window.clearTimeout(advanceTimer.current);
-    advanceTimer.current = null;
-  }
-
-  function go(step: number) {
-    cancelPendingAdvance();
-    const next = index + step;
-    if (next < 0) return;
-    if (next >= questions.length) return finish();
-    setDir(step);
-    setIndex(next);
-  }
-
-  function finish() {
-    cancelPendingAdvance();
-    if (!rating) {
-      setValidationError(REQUIRED_RATING_MESSAGE);
-      return;
-    }
-    const built: InterviewAnswers = questions.map((question) => {
-      const a = answers[question.id];
-      const fallback: AnswerValue =
-        question.type === "multi" ? [] : question.type === "rating" ? 0 : "";
-      return {
-        questionId: question.id,
-        prompt: question.prompt,
-        type: question.type,
-        value: a?.value ?? fallback,
-        labels: a?.labels,
-      };
-    });
-    onComplete(built, rating);
-  }
-
-  // Auto-advance for the quick single-choice steps.
-  function pickAndAdvance(id: string, value: AnswerValue, labels?: string[]) {
-    setAnswer(id, value, labels);
-    if (id === ratingQ?.id) setValidationError(null);
-    advanceTimer.current = replacePendingAdvance(
-      advanceTimer.current,
-      (timer) => window.clearTimeout(timer),
-      (advance) => window.setTimeout(advance, 240),
-      () => {
-        advanceTimer.current = null;
-        setDir(1);
-        setIndex((i) => Math.min(i + 1, questions.length - 1));
-      },
+  if (preparing && index > 0) {
+    return (
+      <>
+        <p role="status" className="flex items-center justify-center gap-3">
+          <span className="spinner" />
+          Getting questions for your visit…
+        </p>
+        <button className="quiet mt-4" onClick={useQuick}>
+          Use quick questions instead
+        </button>
+      </>
     );
+  }
+
+  function rate(n: number) {
+    if (!questionSet && rating !== n) {
+      const options = quickQuestions(name, n, category).questions[1].options;
+      const previous = values.details?.value;
+      if (Array.isArray(previous)) {
+        setValues(
+          recordAnswer(
+            {},
+            "details",
+            previous.filter((id) => options?.some((o) => o.id === id)),
+          ),
+        );
+      }
+    }
+    setRating(n);
+    setIndex(1);
+  }
+
+  function next() {
+    cancelAdvance();
+    if (!rating || submitting) return;
+    if (!last) return setIndex(index + 1);
+    const answers: InterviewAnswers = questions.map(({ id, prompt, type, options }) => {
+      const value =
+        type === "rating" ? rating : (values[id]?.value ?? (type === "multi" ? [] : ""));
+      const labels = options
+        ?.filter((o) => (Array.isArray(value) ? value.includes(o.id) : value === o.id))
+        .map((o) => o.label);
+      return { questionId: id, prompt, type, value, labels };
+    });
+    if (note.trim())
+      answers.push({
+        questionId: "note",
+        prompt: "Anything else?",
+        type: "text",
+        value: note.trim(),
+      });
+    onComplete(answers, rating);
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
-      <Stepper current="answer" />
-
-      {/* Progress header */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-semibold text-foreground truncate">
-            {questionSet.businessName}
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            Question {index + 1} of {questions.length}
-          </span>
-        </div>
-        <Progress value={((index + 1) / questions.length) * 100} />
-      </div>
-
-      {/* Question card */}
-      <Card className="rounded-2xl bg-card shadow-card ring-1 ring-border/70">
-        <CardContent className="p-6">
-          <div className="relative min-h-[240px]">
-            <AnimatePresence mode="wait" custom={dir} initial={false}>
-              <motion.div
-                key={q.id}
-                custom={dir}
-                variants={slide}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={{ duration: 0.24, ease: "easeInOut" }}
-                className="flex flex-col gap-6"
-              >
-                <div className="flex flex-col gap-1.5">
-                  {index > 0 && rating > 0 && (
-                    <p className="text-sm font-medium text-primary">
-                      {ratingBranchHeading(rating)}
-                    </p>
-                  )}
-                  <h2 className="font-heading text-2xl font-semibold tracking-tight text-balance">
-                    {q.prompt}
-                  </h2>
-                  {q.helpText && (
-                    <p className="text-sm text-muted-foreground">{q.helpText}</p>
-                  )}
-                  {q.type === "multi" && (
-                    <p className="text-sm text-muted-foreground">
-                      Pick up to 3
-                    </p>
-                  )}
-                </div>
-
-                <QuestionInput
-                  question={q}
-                  answer={answers[q.id]}
-                  onRating={(v) => pickAndAdvance(q.id, v)}
-                  onSingle={(id, label) => pickAndAdvance(q.id, id, [label])}
-                  onMulti={(ids, labels) => setAnswer(q.id, ids, labels)}
-                  onText={(t) => setAnswer(q.id, t)}
-                />
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </CardContent>
-      </Card>
-
-      {(error || validationError) && (
-        <p className="text-sm text-destructive" role="alert">
-          {error || validationError}
-        </p>
-      )}
-
-      {/* Navigation bar */}
-      <div className="flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="lg"
-          onClick={() => go(-1)}
-          disabled={index === 0 || submitting}
-          className={cn(index === 0 && "invisible")}
-        >
-          <ArrowLeft /> Back
-        </Button>
-
-        {isLast ? (
-          <Button size="lg" onClick={finish} disabled={submitting}>
-            <Sparkles />
-            {submitting ? "Writing…" : "Write my review"}
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            variant={q.type === "rating" || q.type === "single" ? "ghost" : "default"}
-            onClick={() => go(1)}
-            disabled={submitting || (q.type === "rating" && !rating)}
-          >
-            {q.type === "rating"
-              ? "Continue"
-              : q.type === "multi" || q.type === "text"
-                ? "Next"
-                : "Skip"}
-            <ArrowRight />
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function QuestionInput({
-  question,
-  answer,
-  onRating,
-  onSingle,
-  onMulti,
-  onText,
-}: {
-  question: Question;
-  answer?: StoredAnswer;
-  onRating: (v: number) => void;
-  onSingle: (id: string, label: string) => void;
-  onMulti: (ids: string[], labels: string[]) => void;
-  onText: (t: string) => void;
-}) {
-  if (question.type === "rating") {
-    return (
-      <div className="flex flex-col items-center gap-3 py-4">
-        <StarRating
-          value={Number(answer?.value ?? 0)}
-          onChange={onRating}
-          label={question.prompt}
-        />
-        <p className="text-xs text-muted-foreground">Tap a star to continue.</p>
-      </div>
-    );
-  }
-
-  if (question.type === "text") {
-    return (
-      <Textarea
-        autoFocus
-        value={String(answer?.value ?? "")}
-        onChange={(e) => onText(e.target.value)}
-        placeholder="Optional — a sentence in your own words helps."
-        className="min-h-28 text-base"
-        maxLength={400}
-      />
-    );
-  }
-
-  const options = question.options ?? [];
-
-  if (question.type === "single") {
-    return (
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {options.map((o) => (
-          <Chip
-            key={o.id}
-            selected={answer?.value === o.id}
-            onClick={() => onSingle(o.id, o.label)}
-          >
-            {o.label}
-          </Chip>
+    <fieldset disabled={submitting} className="min-w-0">
+      <div
+        className="mx-auto mb-4 flex max-w-44 gap-1.5"
+        role="progressbar"
+        aria-label="Question"
+        aria-valuenow={index + 1}
+        aria-valuemin={1}
+        aria-valuemax={questions.length}
+      >
+        {questions.map((item, i) => (
+          <span
+            key={item.id}
+            className={`h-1 flex-1 rounded-full ${i <= index ? "bg-primary" : "bg-primary/15"}`}
+          />
         ))}
       </div>
-    );
-  }
-
-  // multi
-  const selected = Array.isArray(answer?.value) ? (answer!.value as string[]) : [];
-  function toggle(id: string) {
-    const next = toggleCappedSelection(selected, id);
-    const labels = options
-      .filter((o) => next.includes(o.id))
-      .map((o) => o.label);
-    onMulti(next, labels);
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <Chip
-          key={o.id}
-          selected={selected.includes(o.id)}
-          disabled={selected.length >= 3 && !selected.includes(o.id)}
-          onClick={() => toggle(o.id)}
-        >
-          {o.label}
-        </Chip>
-      ))}
-    </div>
-  );
-}
-
-function Chip({
-  selected,
-  disabled = false,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={selected}
-      className={cn(
-        "rounded-full border px-4 py-2.5 text-sm font-medium transition-colors",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        "disabled:cursor-not-allowed disabled:opacity-45",
-        selected
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-border bg-card text-foreground hover:bg-secondary hover:border-primary/30",
+      <div key={q.id} className="step">
+        <h1 className="question" aria-live="polite">
+          {q.type === "rating"
+            ? "How was your visit?"
+            : !questionSet
+              ? ratingBranchHeading(rating)
+              : q.prompt}
+        </h1>
+        {q.helpText && <p className="mt-3 text-muted-foreground">{q.helpText}</p>}
+        {q.type === "rating" ? (
+          <>
+            <StarRating value={rating} onChange={rate} />
+            {!rating && <p className="sr-only">{REQUIRED_RATING_MESSAGE}</p>}
+          </>
+        ) : q.type === "text" ? (
+          <textarea
+            aria-label={q.prompt}
+            className="writing mt-7"
+            value={String(value ?? "")}
+            maxLength={400}
+            onChange={(e) => setValues(recordAnswer(values, q.id, e.target.value))}
+            placeholder="Share a detail from your visit"
+          />
+        ) : (
+          <>
+            <p className="mt-2 mb-4 text-muted-foreground">
+              {q.type === "multi" ? "Pick up to three." : "Pick one."}
+            </p>
+            <div className="choices flex flex-wrap justify-center gap-2.5">
+              {q.options?.map((option) => {
+                const active =
+                  q.type === "multi" ? selected.includes(option.id) : value === option.id;
+                return (
+                  <button
+                    type="button"
+                    key={option.id}
+                    aria-pressed={active}
+                    className="choice"
+                    disabled={q.type === "multi" && !active && selected.length >= 3}
+                    onClick={() => {
+                      if (q.type === "single") {
+                        setValues(recordAnswer(values, q.id, option.id));
+                        if (!last)
+                          advance.current = replacePendingAdvance(
+                            advance.current,
+                            window.clearTimeout,
+                            (fn) => window.setTimeout(fn, 180),
+                            () => {
+                              advance.current = null;
+                              setIndex(index + 1);
+                            },
+                          );
+                      } else {
+                        setValues(
+                          recordAnswer(values, q.id, toggleCappedSelection(selected, option.id)),
+                        );
+                      }
+                    }}
+                  >
+                    {active && <Icon name="check" className="size-4" />}
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            {!questionSet && (
+              <textarea
+                className="writing mt-4"
+                rows={3}
+                maxLength={400}
+                value={note}
+                aria-label="Additional details"
+                placeholder="Add a detail (optional)"
+                onChange={(e) => setNote(e.target.value)}
+              />
+            )}
+          </>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mt-4 text-destructive">
+          {error}
+        </p>
       )}
-    >
-      {children}
-    </button>
+      {index === 0 ? (
+        <Link href="/" className="quiet">
+          Change place
+        </Link>
+      ) : (
+        <div className="mt-4 flex items-center justify-between">
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => {
+              cancelAdvance();
+              setIndex(index - 1);
+            }}
+          >
+            <Icon name="arrow" className="size-4 rotate-180" />
+            Back
+          </button>
+          <button type="button" className="primary-action" onClick={next}>
+            {submitting
+              ? "Drafting…"
+              : last
+                ? "See my draft"
+                : q.type === "single" && !value
+                  ? "Skip"
+                  : "Next"}
+            {!submitting && <Icon name="arrow" />}
+          </button>
+        </div>
+      )}
+    </fieldset>
   );
 }

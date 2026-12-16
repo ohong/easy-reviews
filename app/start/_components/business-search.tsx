@@ -1,16 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { searchBusinessesAction } from "../actions";
-import type { PlaceSuggestion } from "@/lib/places";
+import { Icon } from "@/components/ui/icon";
+import { resolveLink, type PlaceChoice } from "@/app/actions";
+import { searchBusinessesAction, type SearchState } from "../actions";
 
-type SearchResponse =
-  | { ok: true; suggestions: PlaceSuggestion[] }
-  | { ok: false; error: string };
-
+import type { PlaceSuggestion } from "@/lib/autocomplete";
 export type BusinessSearchState = {
   query: string;
   requestId: number;
@@ -19,10 +15,7 @@ export type BusinessSearchState = {
   error: string | null;
 };
 
-export function changeSearchQuery(
-  state: BusinessSearchState,
-  query: string,
-): BusinessSearchState {
+export function changeSearchQuery(state: BusinessSearchState, query: string): BusinessSearchState {
   return {
     query,
     requestId: state.requestId + 1,
@@ -35,7 +28,7 @@ export function changeSearchQuery(
 export function applySearchResponse(
   state: BusinessSearchState,
   requestId: number,
-  response: SearchResponse,
+  response: SearchState,
 ): BusinessSearchState {
   if (requestId !== state.requestId) return state;
   if (response.ok) {
@@ -47,7 +40,7 @@ export function applySearchResponse(
 export function shouldShowEmptyState(state: BusinessSearchState) {
   return (
     state.settled &&
-    state.query.trim().length >= 2 &&
+    state.query.trim().length >= 3 &&
     state.results.length === 0 &&
     state.error === null
   );
@@ -56,12 +49,14 @@ export function shouldShowEmptyState(state: BusinessSearchState) {
 export function BusinessSearch({
   initialQuery = "",
   onPick,
+  lookupEnabled,
 }: {
   initialQuery?: string;
-  /** Defaults to navigating into the review flow for the chosen place. */
-  onPick?: (suggestion: PlaceSuggestion) => void;
+  onPick?: (place: PlaceChoice) => void;
+  lookupEnabled: boolean;
 }) {
   const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState<BusinessSearchState>({
     query: initialQuery,
     requestId: 0,
@@ -69,86 +64,232 @@ export function BusinessSearch({
     results: [],
     error: null,
   });
+  const { query, results, settled, requestId } = search;
+  const [open, setOpen] = useState(Boolean(initialQuery));
+  const [active, setActive] = useState(-1);
+  const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const name = query.trim();
+  const link =
+    /^(https?:\/\/|www\.|maps\.app\.goo\.gl\/|maps\.google\.)/i.test(name) ||
+    /^ChIJ[\w-]{16,}$/.test(name);
+  const lookup = lookupEnabled && !link && name.length >= 3 && name.length <= 200;
+  const showing = open && lookup && !error && !pending;
 
   useEffect(() => {
-    const q = search.query.trim();
-    if (q.length < 2) return;
-    const requestId = search.requestId;
-    const timer = setTimeout(() => {
-      startTransition(async () => {
-        const res = await searchBusinessesAction(q);
-        setSearch((state) => applySearchResponse(state, requestId, res));
-      });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [search.query, search.requestId]);
+    if (!showing || settled) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const next = await searchBusinessesAction(name);
+        if (!stale) setSearch((state) => applySearchResponse(state, requestId, next));
+      } catch {
+        if (!stale)
+          setSearch((state) =>
+            applySearchResponse(state, requestId, { ok: false, error: "Search is unavailable." }),
+          );
+      }
+    }, 350);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [showing, name, settled, requestId]);
 
-  function pick(s: PlaceSuggestion) {
-    if (onPick) onPick(s);
-    else router.push(`/review/${encodeURIComponent(s.placeId)}`);
+  useEffect(() => {
+    if (showing && active >= 0) {
+      document.getElementById("place-" + active)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active, showing]);
+
+  function choose(place: PlaceChoice) {
+    setOpen(false);
+    if (onPick) return onPick(place);
+    const selection = new URLSearchParams({ name: place.mainText });
+    if (place.secondaryText) selection.set("address", place.secondaryText);
+    if (place.category) selection.set("category", place.category);
+    const path = place.placeId
+      ? encodeURIComponent(place.placeId) + "#" + selection
+      : "manual?name=" + encodeURIComponent(place.mainText);
+    startTransition(() => router.push("/review/" + path));
+  }
+
+  function submit() {
+    if (pending) return;
+    if (!name || (!link && name.length > 200)) {
+      setError(
+        !name ? "Enter a business name or Google Maps link." : "Use a shorter business name.",
+      );
+      input.current?.focus();
+      return;
+    }
+    if (!link) {
+      if (lookup && (!settled || results.length)) {
+        setOpen(true);
+        if (open && active >= 0) choose(results[active]);
+        else if (results.length === 1) choose(results[0]);
+        else {
+          input.current?.focus();
+          if (results.length > 1) setActive(0);
+        }
+        return;
+      }
+      choose({ placeId: null, mainText: name, secondaryText: null });
+      return;
+    }
+    setError("");
+    startTransition(async () => {
+      try {
+        const response = await resolveLink(
+          /^(www\.|maps\.)/i.test(name) ? "https://" + name : name,
+          Boolean(onPick),
+        );
+        if ("error" in response) setError(response.error);
+        else if ("reviewPath" in response) router.push(response.reviewPath);
+        else if (onPick) onPick(response.place);
+        else
+          router.push(
+            "/review/manual?confirm=1&name=" +
+              encodeURIComponent(response.place.mainText) +
+              (response.place.placeId
+                ? "&placeId=" + encodeURIComponent(response.place.placeId)
+                : ""),
+          );
+      } catch {
+        setError("That link didn’t open. Try entering the name instead.");
+      }
+    });
+  }
+
+  function change(value: string) {
+    setSearch((state) => changeSearchQuery(state, value));
+    setOpen(true);
+    setActive(-1);
+    setError("");
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Search input */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          autoFocus
-          value={search.query}
-          onChange={(e) =>
-            setSearch((state) => changeSearchQuery(state, e.target.value))
-          }
-          placeholder="Search for a business by name"
-          aria-label="Search for a business"
-          className="h-12 pl-10 text-base"
+    <div
+      className="finder"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setOpen(false);
+          setActive(-1);
+        }
+      }}
+    >
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Icon name="search" className="size-6 shrink-0 text-primary" />
+        <input
+          ref={input}
+          role="combobox"
+          aria-label="Business name or Google Maps link"
+          placeholder="Business name or Google Maps link"
+          value={query}
+          readOnly={pending}
+          aria-expanded={showing && results.length > 0}
+          aria-autocomplete="list"
+          aria-controls={showing && results.length ? "places" : undefined}
+          aria-activedescendant={showing && active >= 0 ? "place-" + active : undefined}
+          enterKeyHint="search"
+          autoComplete="off"
+          spellCheck={false}
+          autoCorrect="off"
+          maxLength={4096}
+          onChange={(e) => change(e.target.value)}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setOpen(false);
+              setActive(-1);
+            }
+            if (results.length && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+              e.preventDefault();
+              setOpen(true);
+              setActive(
+                e.key === "ArrowDown"
+                  ? (active + 1) % results.length
+                  : active <= 0
+                    ? results.length - 1
+                    : active - 1,
+              );
+            }
+          }}
         />
-        {pending && (
-          <Loader2 className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+        {query && !pending && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className="grid size-11 place-items-center"
+            onClick={() => {
+              change("");
+              input.current?.focus();
+            }}
+          >
+            <Icon name="close" />
+          </button>
         )}
-      </div>
-
-      {/* Error state */}
-      {search.error && (
-        <p className="px-1 text-sm text-destructive" role="alert">
-          {search.error}
+        <button className="go" aria-label={pending ? "Opening…" : "Continue"} disabled={pending}>
+          {pending ? <span className="spinner" /> : <Icon name="arrow" className="size-6" />}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
         </p>
       )}
-
-      {/* Results list */}
-      {search.results.length > 0 && (
-        <ul className="overflow-hidden rounded-2xl bg-card shadow-soft ring-1 ring-border/70">
-          {search.results.map((s) => (
-            <li key={s.placeId} className="border-b border-border/50 last:border-b-0">
-              <button
-                type="button"
-                onClick={() => pick(s)}
-                className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-secondary"
-              >
-                {/* Avatar tile */}
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-sage-tint text-sage-deep">
-                  <MapPin className="size-4" />
-                </span>
-                <span className="flex flex-col">
-                  <span className="font-medium text-foreground">{s.mainText}</span>
-                  {s.secondaryText && (
-                    <span className="text-sm text-muted-foreground">
-                      {s.secondaryText}
+      {showing && (
+        <div className="matches" onMouseDown={(e) => e.preventDefault()}>
+          {results.length ? (
+            <>
+              <ul id="places" role="listbox" aria-label="Businesses">
+                {results.map((s, i) => (
+                  <li
+                    key={s.placeId}
+                    id={"place-" + i}
+                    role="option"
+                    aria-selected={active === i}
+                    onClick={() => choose(s)}
+                  >
+                    <Icon name="pin" className="size-5 shrink-0" />
+                    <span>
+                      {s.mainText}
+                      <small>{s.secondaryText}</small>
                     </span>
-                  )}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* Empty state */}
-      {!pending && shouldShowEmptyState(search) && (
-        <p className="px-1 text-sm text-muted-foreground">
-          No matches yet — keep typing.
-        </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="matches-footer">
+                <button
+                  type="button"
+                  onClick={() => choose({ placeId: null, mainText: name, secondaryText: null })}
+                >
+                  Use typed name
+                </button>
+                <span translate="no">Google Maps</span>
+              </div>
+            </>
+          ) : !settled ? (
+            <p role="status" className="p-4">
+              Searching Google Maps…
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="w-full p-4 text-left hover:bg-secondary"
+              onClick={submit}
+            >
+              {shouldShowEmptyState(search) ? "No matches." : "Search unavailable."} Continue with “
+              {name}”
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

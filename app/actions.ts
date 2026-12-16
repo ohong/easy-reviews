@@ -1,45 +1,38 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { resolveMapsInput } from "@/lib/resolve";
+import { features } from "@/lib/env";
+import { getPlaceSummary } from "@/lib/places";
 
-export type ResolveState = { error?: string } | null;
+export type PlaceChoice = {
+  placeId: string | null;
+  mainText: string;
+  secondaryText: string | null;
+  category?: string | null;
+};
 
-/**
- * Entry resolver: a pasted Maps URL (or business name) → the confirmation card,
- * or the manual search page when we can't pin it down. Used via useActionState.
- */
-export async function resolveUrlAction(
-  _prev: ResolveState,
-  formData: FormData,
-): Promise<ResolveState> {
-  const input = String(formData.get("url") ?? "").trim();
-  if (!input)
-    return { error: "Paste a Google Maps link or type a business name." };
-
-  let target: string;
+export async function resolveLink(
+  input: string,
+  includeAddress = false,
+): Promise<{ place: PlaceChoice } | { reviewPath: string } | { error: string }> {
+  if (typeof input !== "string" || input.length > 4096) return { error: "Try a shorter link." };
   try {
-    const res = await resolveMapsInput(input);
-    if (res.placeId) {
-      target = `/review/${encodeURIComponent(res.placeId)}?confirm=1`;
-    } else if (res.query) {
-      target = `/start?q=${encodeURIComponent(res.query)}`;
-    } else if (res.manualSearch) {
-      target = "/start";
-    } else {
+    const result = await resolveMapsInput(input);
+    if (features.places && result.placeId) {
+      if (!includeAddress)
+        return { reviewPath: "/review/" + encodeURIComponent(result.placeId) + "?confirm=1" };
+      const place = await getPlaceSummary(result.placeId);
       return {
-        error: res.reason ?? "We couldn't read that — try searching by name.",
+        place: { placeId: place.placeId, mainText: place.name, secondaryText: place.address },
       };
     }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "";
-    if (msg.includes("GOOGLE_API_KEY")) {
-      return {
-        error: "Business lookup isn't configured yet (missing Google API key).",
-      };
+    if (result.manualSearch)
+      return { error: "That link only has coordinates. Enter the business name and city." };
+    if (result.query && result.query.length <= 200) {
+      return { place: { placeId: null, mainText: result.query, secondaryText: null } };
     }
-    return { error: "Something went wrong. Try searching by name instead." };
+    return { error: result.reason || "Enter the business name and city instead." };
+  } catch {
+    return { error: "We couldn’t open that link. Enter the business name and city instead." };
   }
-  // redirect() throws NEXT_REDIRECT — must be outside the try/catch.
-  redirect(target);
 }

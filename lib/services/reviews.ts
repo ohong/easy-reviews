@@ -47,7 +47,7 @@ export async function getReview(id: string) {
  * Ownership check — runs inside every mutation (Server Actions are public POST
  * endpoints). Owned reviews are gated by user id; anonymous ones by session id.
  */
-function assertOwner(row: typeof reviews.$inferSelect, owner: Owner): void {
+export function assertOwner(row: typeof reviews.$inferSelect, owner: Owner): void {
   if (row.userId) {
     if (!owner.userId || owner.userId !== row.userId)
       throw new Error("Forbidden");

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   // Ship a minimal self-contained server for the Docker runtime image.
   output: "standalone",
   // Keep the native better-sqlite3 binary external (loaded from node_modules, not bundled).
