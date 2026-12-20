@@ -74,7 +74,7 @@ await Bun.write(
 <meta name="description" content="Rate your visit, choose what stood out, and edit a Google review in your own words.">
 <meta property="og:title" content="Easy Reviews">
 <meta property="og:description" content="Turn a few quick answers into a Google review in your own words.">
-<meta property="og:image" content="https://easy-reviews.oscar-hong2015.workers.dev/neighborhood.webp">
+<meta property="og:image" content="https://easy-reviews.ohong.workers.dev/neighborhood.webp">
 <meta name="theme-color" content="#fcf8ef">
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/theme.css">

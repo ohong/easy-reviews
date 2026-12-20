@@ -1,6 +1,6 @@
 # Easy Reviews
 
-[Open Easy Reviews](https://easy-reviews.oscar-hong2015.workers.dev/)
+[Open Easy Reviews](https://easy-reviews.ohong.workers.dev/)
 
 Easy Reviews turns a few answers about a visit into a Google review you can edit and post yourself.
 

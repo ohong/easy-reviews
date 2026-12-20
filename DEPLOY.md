@@ -2,7 +2,7 @@
 
 ## Cloudflare production
 
-[Easy Reviews](https://easy-reviews.oscar-hong2015.workers.dev/) runs on Workers Static Assets in the Side Projects account. Cloudflare serves files and sends page navigation to the app shell. The browser builds review drafts and QR codes. The site has no provider keys. It calls a separate Worker for Google Maps autocomplete. [Cloudflare does not charge for static asset requests or storage](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
+[Easy Reviews](https://easy-reviews.ohong.workers.dev/) runs on Workers Static Assets in the Side Projects account. Cloudflare serves files and sends page navigation to the app shell. The browser builds review drafts and QR codes. The site has no provider keys. It calls a separate Worker for Google Maps autocomplete. [Cloudflare does not charge for static asset requests or storage](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
 
 Every push to `main` triggers [production deployment](.github/workflows/production.yml). GitHub Actions verifies the code, publishes autocomplete and the site, then checks the live revision, HTML, health and input validation. Retry the latest main commit from Actions if needed. The main-only production environment holds two Individual Workers Editor secrets, `CF_SITE_TOKEN` and `CF_PLACES_TOKEN`, each limited to its own Worker. Rotate them under each Worker’s Settings → Builds.
 
@@ -18,7 +18,7 @@ release=$(bun cloudflare/build.mjs) &&
 
 Each build writes a fresh directory under `out/`. Deploy only the printed release directory. The browser adapter in [cloudflare/browser.tsx](cloudflare/browser.tsx) provides the local equivalents of the server actions. Keep the server-only AI and history features disabled in the static entry point.
 
-After publishing, open [the example](https://easy-reviews.oscar-hong2015.workers.dev/review/example) and generate a draft. Then create a business QR code and open its customer preview to check the name, public origin, and routing.
+After publishing, open [the example](https://easy-reviews.ohong.workers.dev/review/example) and generate a draft. Then create a business QR code and open its customer preview to check the name, public origin, and routing.
 
 ## Google Maps autocomplete
 

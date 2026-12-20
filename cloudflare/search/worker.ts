@@ -1,6 +1,6 @@
 import { suggestionsFrom, type Predictions } from "../../lib/autocomplete";
 
-const origin = "https://easy-reviews.oscar-hong2015.workers.dev";
+const origin = "https://easy-reviews.ohong.workers.dev";
 const headers = {
   "Access-Control-Allow-Origin": origin,
   "Cache-Control": "no-store",

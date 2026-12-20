@@ -19,7 +19,7 @@ export const useRouter = () => ({ push: (url: string) => location.assign(url) })
 
 export async function searchBusinessesAction(input: string): Promise<SearchState> {
   const response = await fetch(
-    "https://easy-reviews-places.oscar-hong2015.workers.dev/autocomplete",
+    "https://easy-reviews-places.ohong.workers.dev/autocomplete",
     {
       method: "POST",
       body: input,

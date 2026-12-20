@@ -18,10 +18,10 @@ jobs:
     timeout-minutes: 12
     environment:
       name: production
-      url: https://easy-reviews.oscar-hong2015.workers.dev
+      url: https://easy-reviews.ohong.workers.dev
     env:
       CLOUDFLARE_ACCOUNT_ID: acc011aa86ca151f8a63c5047ae1ebf9
-      SITE: https://easy-reviews.oscar-hong2015.workers.dev
+      SITE: https://easy-reviews.ohong.workers.dev
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -58,4 +58,4 @@ jobs:
           curl -fsS "$SITE/revision.txt?rev=$GITHUB_SHA" | cmp - "$RELEASE/revision.txt"
           curl -fsS "$SITE/" | cmp - "$RELEASE/index.html"
           curl -fsS "$SITE/health" | grep -qx ok
-          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Origin: $SITE" -H 'Content-Type: text/plain' -d ab https://easy-reviews-places.oscar-hong2015.workers.dev/autocomplete)" = 400
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Origin: $SITE" -H 'Content-Type: text/plain' -d ab https://easy-reviews-places.ohong.workers.dev/autocomplete)" = 400
