@@ -51,11 +51,14 @@ jobs:
         run: bunx cf@1.1.0 deploy "$RELEASE"
       - name: Verify live commit, app shell and autocomplete validation
         run: |
+          set -o pipefail
           for attempt in {1..15}; do
-            if [ "$(curl -fsS "$SITE/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA" ]; then break; fi
+            if curl -fsS "$SITE/revision.txt?rev=$GITHUB_SHA" | cmp - "$RELEASE/revision.txt" &&
+               curl -fsS "$SITE/" | cmp - "$RELEASE/index.html"; then
+              break
+            fi
+            if [ "$attempt" = 15 ]; then exit 1; fi
             sleep 4
           done
-          curl -fsS "$SITE/revision.txt?rev=$GITHUB_SHA" | cmp - "$RELEASE/revision.txt"
-          curl -fsS "$SITE/" | cmp - "$RELEASE/index.html"
           curl -fsS "$SITE/health" | grep -qx ok
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Origin: $SITE" -H 'Content-Type: text/plain' -d ab https://easy-reviews-places.ohong.workers.dev/autocomplete)" = 400
