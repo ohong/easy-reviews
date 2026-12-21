@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, copyFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import postcss from "postcss";
+import { publicOrigin } from "../lib/public-origin.ts";
 import tailwind from "@tailwindcss/postcss";
 
 // Publish only files built in this run, never a source directory or an old build.
@@ -74,7 +75,7 @@ await Bun.write(
 <meta name="description" content="Rate your visit, choose what stood out, and edit a Google review in your own words.">
 <meta property="og:title" content="Easy Reviews">
 <meta property="og:description" content="Turn a few quick answers into a Google review in your own words.">
-<meta property="og:image" content="https://easy-reviews.ohong.workers.dev/neighborhood.webp">
+<meta property="og:image" content="${publicOrigin}/neighborhood.webp">
 <meta name="theme-color" content="#fcf8ef">
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/theme.css">

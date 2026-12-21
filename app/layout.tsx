@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Fraunces } from "next/font/google";
+import { publicOrigin } from "@/lib/public-origin";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
@@ -10,7 +11,7 @@ const serif = Fraunces({
   style: ["normal", "italic"],
 });
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? publicOrigin;
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),

@@ -13,7 +13,7 @@ set -euo pipefail
 AWS_REGION="${AWS_REGION:-us-east-1}"
 AWS_ACCOUNT_ID="${AWS_ACCOUNT_ID:-$(aws sts get-caller-identity --query Account --output text)}"
 REPO="apps/reviews"
-APP_URL="${NEXT_PUBLIC_APP_URL:-https://reviews.bakeoff.app}"
+APP_URL="${NEXT_PUBLIC_APP_URL:-https://easy-reviews.ohong.workers.dev}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"

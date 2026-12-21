@@ -31,9 +31,6 @@ const schema = z.object({
   BETTER_AUTH_URL: z.string().min(1).default("http://localhost:3000"),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-
-  // Public base URL for copy/QR links (also readable client-side via process.env)
-  NEXT_PUBLIC_APP_URL: z.string().min(1).default("http://localhost:3000"),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -87,8 +84,3 @@ export function requireFalKey(): string {
   }
   return env.FAL_KEY;
 }
-
-/** Public app URL, normalized without a trailing slash. */
-export const appUrl = (
-  env.NEXT_PUBLIC_APP_URL || env.BETTER_AUTH_URL
-).replace(/\/$/, "");

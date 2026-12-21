@@ -223,7 +223,7 @@ docker compose up -d
 |---------|-------|
 | Container restart-loops, logs `exec format error` / `platform ... amd64 ... does not match arm64` | Image built for the wrong arch — rebuild with `--platform linux/arm64` (the script already does). |
 | Boot crash mentioning `better_sqlite3.node` / `invalid ELF` / ABI | Native driver mismatch — the Dockerfile's `npm rebuild better-sqlite3 --build-from-source` should prevent this; confirm it ran. |
-| App up but QR / "copy link" point to `localhost:3000` | `NEXT_PUBLIC_APP_URL` wasn't set at **build** time — rebuild with the build-arg. |
+| Printed code opens an obsolete address | Regenerate it at [For businesses](https://easy-reviews.ohong.workers.dev/for-business) and replace the old print. |
 | 502 from nginx | `docker ps \| grep reviews` running? On `proxy-net`? `docker network inspect proxy-net`. |
 | `EROFS` / read-only FS write errors | Something writes outside `/data`, `/tmp`, `/app/.next/cache` — add a tmpfs or write to the volume. |
 | Anthropic/Google calls fail with network error | Container must be on `proxy-net` (has egress); it must NOT be on an `internal: true` net only. |

@@ -1,8 +1,7 @@
 import type { ImgHTMLAttributes } from "react";
 import type { SearchState } from "@/app/start/actions";
-import QRCode from "qrcode";
+export { businessQr as generateQrAction } from "@/lib/business-qr";
 import { parseMapsUrl } from "@/lib/maps-url";
-import type { QrResult } from "@/app/for-business/actions";
 
 export function Image({
   unoptimized,
@@ -39,21 +38,6 @@ export async function resolveLink(input: string) {
   }
   const id = placeId && /^[\w-]{10,300}$/.test(placeId) ? placeId : null;
   return { place: { placeId: id, mainText: name, secondaryText: null } };
-}
-
-export async function generateQrAction(input: {
-  placeId?: string;
-  name?: string;
-}): Promise<QrResult> {
-  const url = new URL("/review/manual", location.origin);
-  if (input.name) url.searchParams.set("name", input.name);
-  if (input.placeId) url.searchParams.set("placeId", input.placeId);
-  const opts = { margin: 4, width: 640, errorCorrectionLevel: "M" } as const;
-  const [png, svg] = await Promise.all([
-    QRCode.toDataURL(url.href, opts),
-    QRCode.toString(url.href, { ...opts, type: "svg" }),
-  ]);
-  return { ok: true, url: url.href, png, svg };
 }
 
 // Provider-backed controls are disabled in the static build. Fail closed if that changes.

@@ -27,10 +27,9 @@ RUN npm rebuild better-sqlite3 --build-from-source
 # optional at boot); they're injected at runtime via compose env_file.
 COPY . .
 # NEXT_PUBLIC_* values are inlined into the client bundle at build time, so the
-# public app URL must be known HERE — it drives the "copy review" + QR deep
-# links. Override per environment:
-#   docker build --build-arg NEXT_PUBLIC_APP_URL=https://reviews.bakeoff.app .
-ARG NEXT_PUBLIC_APP_URL=https://reviews.bakeoff.app
+# public app URL must be known HERE — it drives the server edition’s social metadata. Override per environment:
+#   docker build --build-arg NEXT_PUBLIC_APP_URL=https://easy-reviews.ohong.workers.dev .
+ARG NEXT_PUBLIC_APP_URL=https://easy-reviews.ohong.workers.dev
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN bun run build

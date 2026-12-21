@@ -1,20 +1,15 @@
 "use server";
 
 import { z } from "zod";
-import QRCode from "qrcode";
-import { appUrl, features } from "@/lib/env";
+import { businessQr } from "@/lib/business-qr";
+import { features } from "@/lib/env";
 import { generateSign } from "@/lib/services/signs";
 
-/**
- * Build the shareable review link + QR for a business the owner picked. QR
- * encoding happens here (server) so the `qrcode` package never ships to the
- * client. Returns both a PNG data URL (for display + raster download) and an
- * SVG string (for crisp print at any size).
- */
-
+const name = z.string().trim().min(1).max(200);
+const placeId = z.string().regex(/^[A-Za-z0-9_-]{1,300}$/);
 const destination = z.union([
-  z.object({ placeId: z.string().regex(/^[A-Za-z0-9_-]{1,300}$/) }),
-  z.object({ name: z.string().trim().min(1).max(200) }),
+  z.object({ placeId, name: name.optional() }),
+  z.object({ name, placeId: z.never().optional() }),
 ]);
 
 export type QrResult =
@@ -25,25 +20,8 @@ export async function generateQrAction(input: z.input<typeof destination>): Prom
   const parsed = destination.safeParse(input);
   if (!parsed.success) return { ok: false, error: "That business id looks off." };
 
-  const url =
-    "placeId" in parsed.data
-      ? appUrl + "/review?placeId=" + encodeURIComponent(parsed.data.placeId)
-      : appUrl + "/review/manual?name=" + encodeURIComponent(parsed.data.name);
-
   try {
-    const [png, svg] = await Promise.all([
-      QRCode.toDataURL(url, {
-        margin: 4,
-        width: 640,
-        errorCorrectionLevel: "M",
-      }),
-      QRCode.toString(url, {
-        type: "svg",
-        margin: 4,
-        errorCorrectionLevel: "M",
-      }),
-    ]);
-    return { ok: true, url, png, svg };
+    return await businessQr(parsed.data);
   } catch {
     return { ok: false, error: "Couldn't generate the QR code — try again." };
   }

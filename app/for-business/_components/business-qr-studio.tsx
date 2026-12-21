@@ -113,11 +113,6 @@ export function BusinessQrStudio({
             className="mx-auto my-4 rounded-2xl shadow-card"
           />
           <p className="hidden print:block">Scan to review your visit</p>
-          {new URL(qr.url).hostname === "localhost" && (
-            <p className="mb-4 text-sm text-muted-foreground print:hidden">
-              Local preview only. Set a public app URL before sharing or printing.
-            </p>
-          )}
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             <a href={qr.png} download={`easy-reviews-${slug}.png`} className="primary-action">
               <Icon name="download" />

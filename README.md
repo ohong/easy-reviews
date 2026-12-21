@@ -58,7 +58,7 @@ Create a `.env` file. The quick interview works without keys. It assembles a dra
 | `ANTHROPIC_MODEL` | Defaults to `claude-opus-4-8` |
 | `GOOGLE_API_KEY` | Optional Places API (New) for autocomplete, listing details, and direct review links |
 | `DATABASE_URL` | Defaults to `file:./data/app.db` |
-| `NEXT_PUBLIC_APP_URL` | Set to your public origin before printing QR codes. Defaults to localhost:3000 |
+| `NEXT_PUBLIC_APP_URL` | Server metadata origin. QR codes and customer links always use https://easy-reviews.ohong.workers.dev |
 | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional — enables Google login + saved history |
 
 ## Project layout
