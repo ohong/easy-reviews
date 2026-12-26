@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
 import { BusinessSearch } from "@/app/start/_components/business-search";
 import type { PlaceChoice } from "@/app/actions";
-import { qrSize } from "@/lib/business-qr";
+import { qrFileSlug, qrSize } from "@/lib/business-qr";
 import { generateQrAction, type QrResult } from "../actions";
 import { CounterSign } from "./counter-sign";
 
@@ -48,10 +48,7 @@ export function BusinessQrStudio({ lookupEnabled }: { lookupEnabled: boolean }) 
     );
 
   const name = picked.mainText;
-  const slug = Array.from(name.normalize().toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, "-"))
-    .slice(0, 40)
-    .join("")
-    .replace(/^-|-$/g, "") || "business";
+  const slug = qrFileSlug(name, picked.secondaryText);
   return (
     <div className="qr-studio">
       <div>
