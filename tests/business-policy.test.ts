@@ -32,10 +32,11 @@ describe("merchant review solicitation policy", () => {
     for (const rule of rules) expect(studio.includes(rule)).toBe(true);
 
     const policyIndex = studio.indexOf("Keep review requests fair");
+    const signIndex = studio.indexOf("<CounterSign");
     const downloadIndex = studio.indexOf("download={`easy-reviews-");
     expect(policyIndex).toBeGreaterThan(-1);
-    expect(downloadIndex).toBeGreaterThan(-1);
-    expect(policyIndex).toBeLessThan(downloadIndex);
+    expect(signIndex).toBeGreaterThan(policyIndex);
+    expect(downloadIndex).toBeGreaterThan(policyIndex);
   });
 
   test("links merchants to the Google review policy", () => {

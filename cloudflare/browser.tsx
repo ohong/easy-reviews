@@ -45,7 +45,6 @@ async function unavailable(): Promise<never> {
   throw new Error("This feature needs the server edition of Easy Reviews.");
 }
 export {
-  unavailable as generateSignAction,
   unavailable as prepareInterviewAction,
   unavailable as generateReviewAction,
   unavailable as regenerateReviewAction,

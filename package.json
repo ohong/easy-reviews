@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "smoke:ai": "bun --preload ./scripts/_preload.ts scripts/smoke-ai.ts",
-    "smoke:sign": "bun --preload ./scripts/_preload.ts scripts/smoke-sign.ts",
+    "smoke:sign": "bun scripts/smoke-sign.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
