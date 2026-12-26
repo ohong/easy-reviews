@@ -6,6 +6,20 @@ type Destination = { name: string; placeId?: string } | { placeId: string; name?
 export const qrSize = { preview: 224, download: 640 } as const;
 const options = { margin: 4, errorCorrectionLevel: "M" } as const;
 
+/** Share 56 code points between name and street, keeping sign filenames within 251 UTF-8 bytes. */
+export function qrFileSlug(name: string, address: string | null) {
+  const part = (text: string, limit: number) =>
+    Array.from(text.normalize().toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, "-"))
+      .slice(0, limit)
+      .join("")
+      .replace(/^-|-$/g, "");
+  const business = part(name, 40) || "business";
+  const [first, next] = (address ?? "").split(/[,，،]/, 2);
+  const street = next && /^\p{Nd}+$/u.test(first.trim()) ? `${first} ${next}` : first;
+  const branch = part(street.trim(), 56 - Array.from(business).length);
+  return branch ? `${business}-${branch}` : business;
+}
+
 /** Whole-pixel modules keep the printed code sharp at the selected paper size. */
 export function printQrGrid(url: string, size: number) {
   const { modules } = QRCode.create(url, options);
