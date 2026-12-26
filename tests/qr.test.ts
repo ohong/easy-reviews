@@ -1,6 +1,7 @@
 // §7 Business QR self-serve (WS-F).
 import { generateQrAction } from "@/app/for-business/actions";
 import { generateQrAction as browserQr } from "@/cloudflare/browser";
+import { printQrGrid, qrSize } from "@/lib/business-qr";
 import { describe, expect, test } from "bun:test";
 
 describe("Business QR self-serve", () => {
@@ -29,5 +30,17 @@ test("Cloudflare and server QR links keep the same public origin and exact branc
     expect(qr.url).toBe(
       "https://easy-reviews.ohong.workers.dev/review/manual?name=Sushi+One&placeId=ChIJ7970DGUtK4gRloRJTDyYF-Q",
     );
+  }
+});
+
+test("the standalone preview leaves room for multilingual branch codes at 1×", async () => {
+  for (const name of [
+    "مَقهَى الزُّهُور والتوابل — فرع المدينة ٢",
+    "ร้านกาแฟสดคั่วบด โรงคั่วกาแฟและขนมอบ",
+    "京都書房".repeat(20),
+  ]) {
+    const qr = await browserQr({ name, placeId: "ChIJ_fixture_South-000_2" });
+    const { step } = printQrGrid(qr.url, qrSize.preview);
+    expect(step).toBeGreaterThanOrEqual(2);
   }
 });

@@ -14,7 +14,7 @@ function App() {
   if (path === "/for-business") {
     return (
       <main className="review-shell">
-        <BusinessQrStudio lookupEnabled signsEnabled={false} />
+        <BusinessQrStudio lookupEnabled />
       </main>
     );
   }

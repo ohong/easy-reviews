@@ -8,9 +8,15 @@ Easy Reviews turns a few answers about a visit into a Google review you can edit
 2. Rate your visit. Choose up to three details and add an optional note. With Google Places and Anthropic configured, verified listings can also use a tailored interview.
 3. Edit your draft, rephrase it, or change your answers. Copy it into Google and set your stars. When the business came from a name alone, select its listing in Maps first.
 
-Try the practice flow at `/review/example`. It has no posting link. Business owners can create a shareable link and print or download a QR code at `/for-business`.
+Try the practice flow at `/review/example`. It has no posting link. Business owners can create a shareable link, a QR code and a printable counter sign at `/for-business`.
 
 On the public Cloudflare site, type three characters to see Google Maps matches. Select a branch by address or use the typed name to continue manually. A separate Worker handles autocomplete for reviews and business QR codes. Drafts stay in your browser until you leave. Tailored AI interviews and saved history require the separate server deployment.
+
+## Print a counter sign
+
+Choose the right branch at `/for-business`, then check **Preview customer page**. Pick **Portrait** (5 × 7 in) or **Landscape** (7 × 5 in). Both use the same review link as **Copy link**. A typed name without a selected listing still requires customers to choose the business in Maps when posting.
+
+Print the single-page PDF at **Actual size** (100%). The PNG has the same artwork at 300 dpi, 1500 × 2100 pixels or the reverse. Leave the white space around the code intact. Scan a proof on iOS and Android before printing a batch. For receipts or your own design, use **QR code only**.
 
 ## Why it isn't fake-review spam
 
@@ -47,6 +53,16 @@ bun test                                 # run the test suite
 bun run typecheck                        # tsc --noEmit
 bun run lint                             # eslint
 ```
+
+### Check downloaded signs
+
+With Poppler (`pdftoppm`) and ZBar (`zbarimg`) installed, pass the copied link in quotes and the downloaded files. This decodes each PNG and rasterized PDF page locally and fails if a code is unreadable or points elsewhere.
+
+```bash
+bun run smoke:sign '<copied review link>' portrait.png portrait.pdf landscape.png landscape.pdf
+```
+
+To check the on-screen code too, capture just the **QR code only** image at 1× device scale. Pass that unscaled screenshot as one more PNG to the same command.
 
 ### Environment
 

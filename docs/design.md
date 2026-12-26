@@ -158,6 +158,10 @@ General: rounded, warm, soft-bordered, one clear primary per view. Built on **Ta
 - **Top step rail**: `Find → Answer → Review → Post`, each a small labeled dot/icon (magnifier, pencil, star, Google "G"), connected, with the current step emphasized in `--forest` and completed steps marked. Keep it lightweight and editorial.
 - **Question counter**: "Question 2 of 5" + a thin progress bar in `--forest` on `--line` track.
 
+### Counter signs
+
+Use cream paper, forest ink and a single italic phrase. A poppy sprig frames the portrait sign (5 × 7 in). The striped café awning marks the landscape sign (7 × 5 in). Keep type and decoration outside the QR square. Print black modules on white with at least four clear modules on every side. The preview shows the actual 300 dpi PNG, and the PDF embeds those same pixels.
+
 ### Third-party / Google handoff
 - "Post on Google" / "Open Google Maps" uses the **official multicolor Google "G"** per Google brand rules. This is the *only* place multicolor brand color appears — everywhere else stays in palette.
 - The "How to post in 3 simple steps" panel uses numbered cards with small, friendly illustrative thumbnails matching the palette.

@@ -447,9 +447,39 @@ body:has(.review-shell) {
 @media (width < 960px) {
   .review-shell { padding-bottom: max(8rem, 33vw); }
 }
+.counter-sign { margin-top: 2rem; }
+.sign-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: min(100vw, 26rem);
+  margin: 1.25rem 0;
+}
+@media (width < 640px) {
+  .sign-preview.landscape { height: auto; aspect-ratio: 7 / 5; }
+}
+@media screen and (width >= 900px) {
+  .review-shell:has(.counter-sign) {
+    width: min(100%, 61rem);
+    /* Keep controls clear of the illustrated shops as the gutters narrow. */
+    padding-bottom: clamp(13vw, 56rem - 47vw, 40vw);
+  }
+  .qr-studio:has(.counter-sign) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+    align-items: center;
+  }
+  .counter-sign { grid-area: 1 / 2 / 3; margin-top: 0; }
+  .sign-preview { height: clamp(21rem, 50svh, 26rem); }
+}
+@media screen and (width >= 900px) and (height < 800px) {
+  body:has(.counter-sign) header { padding-block: 1rem; }
+  .review-shell:has(.counter-sign) { padding-top: 1rem; }
+}
 @media print {
   body:has(.qr-studio) { background: none; }
-  body:has(.qr-studio) header, .qr-studio > :is(div, a, button, details) { display: none; }
+  body:has(.qr-studio) header, .qr-studio :is(button, a) { display: none; }
   .qr-studio img { box-shadow: none; width: 70mm; }
 }
 @media (width < 600px) {
