@@ -88,7 +88,11 @@ export function Result({
     // Both APIs need the original click, before the clipboard promise settles.
     void copyText();
     if (example) return;
-    window.open(url, "_blank", "noopener,noreferrer");
+    try {
+      window.open?.(url, "_blank", "noopener,noreferrer");
+    } catch {
+      // Some embedded browsers throw on popups. The Maps link is still available.
+    }
     void saved?.handoff(text);
   }
 
