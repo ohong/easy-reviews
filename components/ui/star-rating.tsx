@@ -31,7 +31,7 @@ export function StarRating({ value, onChange }: { value: number; onChange: (v: n
   return (
     <div className="my-8">
       <div
-        className="flex justify-center gap-1 sm:gap-3"
+        className="flex justify-center gap-[4px] sm:gap-3"
         role="group"
         aria-label="Rate your visit"
         onMouseLeave={() => setHover(0)}
@@ -40,7 +40,7 @@ export function StarRating({ value, onChange }: { value: number; onChange: (v: n
           <button
             key={n}
             type="button"
-            className="size-[min(15vw,4rem)] min-w-11 rounded-lg p-1 transition-transform hover:scale-110"
+            className="size-[clamp(44px,15vw,4rem)] shrink-0 rounded-lg p-1 transition-transform hover:scale-110"
             aria-pressed={value === n}
             aria-label={n + (n === 1 ? " star" : " stars") + ", " + labels[n]}
             onMouseEnter={() => setHover(n)}
@@ -61,7 +61,7 @@ export function StarDisplay({ value }: { value: number }) {
   return (
     <span
       role="img"
-      className="inline-flex gap-1 [&>svg]:size-6"
+      className="inline-flex max-w-full gap-1 [&>svg]:size-6"
       aria-label={value + " out of 5 stars"}
     >
       {[1, 2, 3, 4, 5].map((n) => (
