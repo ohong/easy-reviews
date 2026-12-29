@@ -32,6 +32,7 @@ export function ReviewFlow({
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState("");
   const started = useRef(false);
+  const submitKey = useRef<{ answersJson: string; key: string } | null>(null);
   const { placeId, mainText: name, secondaryText } = place;
 
   useEffect(() => {
@@ -63,6 +64,11 @@ export function ReviewFlow({
       setEditing(false);
       return;
     }
+    const answersJson = JSON.stringify({ rating, answers });
+    if (submitKey.current?.answersJson !== answersJson) {
+      submitKey.current = { answersJson, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = submitKey.current.key;
     startSubmit(async () => {
       try {
         const res = await generateReviewAction({
@@ -70,6 +76,7 @@ export function ReviewFlow({
           rating,
           answers,
           sessionId: getSessionId(),
+          idempotencyKey,
         });
         if (!res.ok) return setError(res.error);
         setDraft({ ...res, answers });
