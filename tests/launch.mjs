@@ -46,7 +46,7 @@ beforeAll(async () => {
       () => false,
     ),
   );
-  db = new Database(dbPath, { create: false });
+  db = new Database(dbPath, { readwrite: true, create: false });
   browser = await chromium.launch();
 });
 
