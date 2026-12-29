@@ -54,7 +54,7 @@ export function SiteHeader() {
             >
               Terms and privacy
             </a>
-            <DialogClose className="primary-action">Got it</DialogClose>
+            <DialogClose className="primary-action">Close</DialogClose>
           </DialogContent>
         </Dialog>
         <Link

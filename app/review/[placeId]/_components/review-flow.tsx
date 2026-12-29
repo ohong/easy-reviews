@@ -102,7 +102,7 @@ export function ReviewFlow({
               Change place
             </Link>
             <button className="primary-action" onClick={() => setConfirm(false)}>
-              Yes, continue <Icon name="arrow" />
+              Review this place <Icon name="arrow" />
             </button>
           </div>
         </>
