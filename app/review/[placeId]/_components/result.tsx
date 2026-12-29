@@ -97,7 +97,7 @@ export function Result({
   }
 
   return (
-    <div className="step">
+    <div className="step" onBlur={saved?.onBlur}>
       <h1 className="question">
         Your <em>draft</em>
       </h1>
@@ -116,7 +116,6 @@ export function Result({
           change(e.target.value);
           setUndo(undefined);
         }}
-        onBlur={saved?.onBlur}
       />
       <div className="my-2 flex flex-wrap items-center justify-between gap-x-2">
         <button className="quiet" disabled={pending} onClick={onBack}>

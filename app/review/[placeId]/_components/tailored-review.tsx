@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useTransition, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type FocusEvent } from "react";
 import type { InterviewAnswers, QuestionSet } from "@/lib/types";
 import { getSessionId } from "@/lib/session";
 import {
@@ -68,7 +68,19 @@ export function useTailoredInterview(placeId: string | null, showDraft: (draft: 
 export function useSavedReview(reviewId: string | undefined, initialText: string) {
   const [failedSave, setFailedSave] = useState<string>();
   const lastSave = useRef<{ text: string } | null>({ text: initialText });
+  const deferredEdit = useRef<{
+    action: Element;
+    editor: HTMLTextAreaElement;
+    save: typeof save;
+  } | null>(null);
   const revision = useRef(0);
+
+  useLayoutEffect(() => {
+    // A successful save can remove the focused Retry button without firing onBlur.
+    const edit = deferredEdit.current;
+    if (edit && !edit.action.isConnected) void edit.save(edit.editor.value);
+  }, [failedSave]);
+
   if (!reviewId) return null;
 
   const owner = () => ({ reviewId, sessionId: getSessionId() });
@@ -76,6 +88,7 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
   const nextWrite = () => ({ ...owner(), revision: ++revision.current });
 
   async function save(text: string) {
+    deferredEdit.current = null;
     // Clicking Copy while editing can request the same save twice.
     if (lastSave.current?.text === text) return;
     const attempt = { text };
@@ -93,6 +106,7 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
   }
 
   async function rephrase(avoid: string) {
+    deferredEdit.current = null;
     try {
       const result = await regenerateReviewAction({ ...nextWrite(), avoid });
       if (result.ok) {
@@ -117,11 +131,17 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
     }
   }
 
-  function onBlur(event: FocusEvent<HTMLTextAreaElement>) {
-    if (event.currentTarget.readOnly) return;
-    // The draft buttons save their own result, which can replace the edit.
-    if (event.relatedTarget?.closest("[data-draft-action]")) return;
-    const text = event.currentTarget.value;
+  function onBlur({ target, relatedTarget }: FocusEvent<HTMLDivElement>) {
+    const editor = target instanceof HTMLTextAreaElement ? target : deferredEdit.current?.editor;
+    if (!editor || editor.readOnly) return;
+    // Let the action save its own result unless focus leaves without a click.
+    const action = relatedTarget?.closest("[data-draft-action]");
+    if (action) {
+      deferredEdit.current = { action, editor, save };
+      return;
+    }
+    deferredEdit.current = null;
+    const text = editor.value;
     // A pending save of different text supersedes the earlier failure.
     if (text === failedSave && lastSave.current === null) return;
     void save(text);
