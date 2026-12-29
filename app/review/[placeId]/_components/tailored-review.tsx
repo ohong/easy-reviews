@@ -68,9 +68,12 @@ export function useTailoredInterview(placeId: string | null, showDraft: (draft: 
 export function useSavedReview(reviewId: string | undefined, initialText: string) {
   const [failedSave, setFailedSave] = useState<string>();
   const lastSave = useRef<{ text: string } | null>({ text: initialText });
+  const revision = useRef(0);
   if (!reviewId) return null;
 
   const owner = () => ({ reviewId, sessionId: getSessionId() });
+  // A timed-out upload can reach the server after its retry.
+  const nextWrite = () => ({ ...owner(), revision: ++revision.current });
 
   async function save(text: string) {
     // Clicking Copy while editing can request the same save twice.
@@ -79,7 +82,7 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
     lastSave.current = attempt;
     let ok = false;
     try {
-      const result = await saveFinalTextAction({ ...owner(), finalText: text });
+      const result = await saveFinalTextAction({ ...nextWrite(), finalText: text });
       ok = result.ok;
     } catch {
       // A lost connection has the same recovery as a rejected edit.
@@ -91,7 +94,7 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
 
   async function rephrase(avoid: string) {
     try {
-      const result = await regenerateReviewAction({ ...owner(), avoid });
+      const result = await regenerateReviewAction({ ...nextWrite(), avoid });
       if (result.ok) {
         // Rephrasing also updates the stored draft.
         lastSave.current = { text: result.text };

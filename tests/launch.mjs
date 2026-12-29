@@ -154,6 +154,9 @@ test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still a
       });
   });
   const edit = "My latte was excellent. I liked the quiet patio.";
+  const failed = page.waitForRequest(
+    (r) => r.url().startsWith(origin + "/") && r.method() === "POST" && !!r.postData()?.includes(edit),
+  );
   await editor().fill(edit);
   await handoff(id);
   await page.evaluate(() => window.denyCopy(new DOMException("Denied", "NotAllowedError")));
@@ -171,11 +174,14 @@ test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still a
   await editor().fill(latest);
   await button("Retry save").click();
   await button("Retry save").waitFor({ state: "hidden" });
+  // Replay the original edit as if its upload finished after the retry.
+  const late = await page.request.fetch(await failed);
+  expect(late.ok()).toBe(true);
   expect(row(id)).toMatchObject({
     generated_text: draft,
     final_text: latest,
     handoff_attempted: 1,
-    text_revision: 1,
+    text_revision: 2,
   });
 });
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import { prepareInterview, getStoredBusiness } from "@/lib/services/interview";
 import { getPlaceSummary } from "@/lib/places";
 import { generateReview } from "@/lib/ai/generate";
@@ -7,7 +8,6 @@ import {
   assertOwner,
   saveReview,
   getReview,
-  replaceReviewText,
   updateReviewText,
   markHandoffAttempted,
 } from "@/lib/services/reviews";
@@ -73,27 +73,37 @@ export async function generateReviewAction(
   }
 }
 
+const reviewWrite = z.object({
+  reviewId: z.uuid(),
+  sessionId: generateReviewInputSchema.shape.sessionId,
+  revision: z.int().positive(),
+});
+const rephraseInput = reviewWrite.extend({ avoid: z.string().optional() });
+const saveTextInput = reviewWrite.extend({ finalText: z.string() });
+const staleRephrase = { ok: false, error: "We kept your newer save. Try rephrasing again." } as const;
+
 /** Produce a fresh take under the same constraints, replacing the stored text. */
-export async function regenerateReviewAction(input: {
-  reviewId: string;
-  sessionId?: string;
-  avoid?: string;
-}): Promise<Result<{ text: string }>> {
+export async function regenerateReviewAction(
+  input: z.input<typeof rephraseInput>,
+): Promise<Result<{ text: string }>> {
+  const parsed = rephraseInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid submission." };
+  const { reviewId, sessionId, revision, avoid } = parsed.data;
   try {
-    const review = await getReview(input.reviewId);
+    const review = await getReview(reviewId);
     if (!review) return { ok: false, error: "We couldn't find that review." };
-    const owner = { userId: await getOptionalUserId(), sessionId: input.sessionId };
+    const owner = { userId: await getOptionalUserId(), sessionId };
     assertOwner(review, owner);
+    if (review.textRevision >= revision) return staleRephrase;
     const business = await businessFor(review.placeId);
     const text = await generateReview({
       business,
       rating: review.rating,
       answers: review.answers,
-      avoid: input.avoid ?? review.finalText,
+      avoid: avoid ?? review.finalText,
     });
-    const replaced = await replaceReviewText(review.id, text, review.textRevision, owner);
-    if (!replaced)
-      return { ok: false, error: "We kept your newer save. Try rephrasing again." };
+    const replaced = await updateReviewText(review.id, text, revision, owner, "rephrase");
+    if (!replaced) return staleRephrase;
     return { ok: true, text };
   } catch (err) {
     return { ok: false, error: friendly(err) };
@@ -101,17 +111,16 @@ export async function regenerateReviewAction(input: {
 }
 
 /** Persist inline edits to the review text. */
-export async function saveFinalTextAction(input: {
-  reviewId: string;
-  finalText: string;
-  sessionId?: string;
-}): Promise<SimpleResult> {
+export async function saveFinalTextAction(
+  input: z.input<typeof saveTextInput>,
+): Promise<SimpleResult> {
+  const parsed = saveTextInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid submission." };
+  const { reviewId, sessionId, revision, finalText } = parsed.data;
   try {
-    const userId = await getOptionalUserId();
-    await updateReviewText(input.reviewId, input.finalText.slice(0, 2000), {
-      userId,
-      sessionId: input.sessionId,
-    });
+    const owner = { userId: await getOptionalUserId(), sessionId };
+    const saved = await updateReviewText(reviewId, finalText.slice(0, 2000), revision, owner, "edit");
+    if (!saved) return { ok: false, error: "We kept your newer save." };
     return { ok: true };
   } catch (err) {
     return { ok: false, error: friendly(err) };

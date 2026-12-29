@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { businesses, reviews } from "@/lib/db/schema";
 import type { InterviewAnswers } from "@/lib/types";
@@ -56,29 +56,13 @@ export function assertOwner(row: typeof reviews.$inferSelect, owner: Owner): voi
   }
 }
 
-// Even an identical save must supersede a rewrite already in progress.
-const nextTextRevision = sql`${reviews.textRevision} + 1`;
-
+/** An older save can arrive while a newer rephrase is still generating. */
 export async function updateReviewText(
   id: string,
-  finalText: string,
-  owner: Owner,
-) {
-  const row = await getReview(id);
-  if (!row) throw new Error("Not found");
-  assertOwner(row, owner);
-  await db
-    .update(reviews)
-    .set({ finalText, textRevision: nextTextRevision, updatedAt: new Date() })
-    .where(eq(reviews.id, id));
-}
-
-/** Apply a rewrite only if the text hasn't been saved since generation started. */
-export async function replaceReviewText(
-  id: string,
   text: string,
-  expectedRevision: number,
+  revision: number,
   owner: Owner,
+  source: "edit" | "rephrase",
 ) {
   const row = await getReview(id);
   if (!row) throw new Error("Not found");
@@ -86,12 +70,12 @@ export async function replaceReviewText(
   const { changes } = await db
     .update(reviews)
     .set({
-      generatedText: text,
+      generatedText: source === "rephrase" ? text : undefined,
       finalText: text,
-      textRevision: nextTextRevision,
+      textRevision: revision,
       updatedAt: new Date(),
     })
-    .where(and(eq(reviews.id, id), eq(reviews.textRevision, expectedRevision)));
+    .where(and(eq(reviews.id, id), lt(reviews.textRevision, revision)));
   return changes === 1;
 }
 
