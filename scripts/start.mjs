@@ -1,5 +1,6 @@
 import { existsSync, symlinkSync } from "node:fs";
 import { resolve } from "node:path";
+import nextEnv from "@next/env";
 
 if (!existsSync(".next/standalone/server.js")) {
   throw new Error("Run `bun run build` before `bun run start`.");
@@ -12,6 +13,8 @@ for (const assets of ["public", ".next/static"]) {
 }
 
 // The generated server changes its working directory before opening SQLite.
+process.env.NODE_ENV = "production";
+nextEnv.loadEnvConfig(process.cwd());
 const database = (process.env.DATABASE_URL ?? "file:./data/app.db").replace(/^file:/, "");
 if (database && database !== ":memory:") process.env.DATABASE_URL = "file:" + resolve(database);
 
