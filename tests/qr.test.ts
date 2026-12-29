@@ -1,13 +1,7 @@
-// §7 Business QR self-serve (WS-F).
+// Browser selection, copy, download and decoding run in tests/launch.mjs.
 import { generateQrAction } from "@/app/for-business/actions";
 import { generateQrAction as browserQr } from "@/cloudflare/browser";
-import { describe, expect, test } from "bun:test";
-
-describe("Business QR self-serve", () => {
-  test.todo("AC-QR-1: business self-search returns candidates; selection fixes place_id", () => {});
-  test.todo("AC-QR-3: QR downloadable as PNG (and/or SVG), scans to correct URL", () => {});
-  test.todo("AC-QR-4: 'Copy link' puts /review?placeId=… on clipboard", () => {});
-});
+import { expect, test } from "bun:test";
 
 test("QR links open the selected listing or preserve a manually entered name", async () => {
   const listing = await generateQrAction({ placeId: "ChIJ_test" });

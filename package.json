@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "test:e2e": "bun run build && bun test --timeout 20000 ./tests/launch.mjs",
     "smoke:ai": "bun --preload ./scripts/_preload.ts scripts/smoke-ai.ts",
     "smoke:sign": "bun --preload ./scripts/_preload.ts scripts/smoke-sign.ts",
     "db:generate": "drizzle-kit generate",
