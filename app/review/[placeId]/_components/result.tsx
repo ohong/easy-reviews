@@ -34,11 +34,13 @@ export function Result({
   const [error, setError] = useState("");
   const saved = useSavedReview(reviewId, initialText);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const copyId = useRef(0);
   const url = place.placeId
     ? writeReviewUrl(place.placeId)
     : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place.mainText);
 
   function change(value: string) {
+    copyId.current++;
     setText(value);
     setStatus("idle");
     setError("");
@@ -52,6 +54,7 @@ export function Result({
   }
 
   function rewrite() {
+    copyId.current++;
     startTransition(async () => {
       try {
         if (saved) {
@@ -70,14 +73,15 @@ export function Result({
   }
 
   async function copyText() {
+    const id = ++copyId.current;
     try {
       await navigator.clipboard.writeText(text);
+      if (id === copyId.current) setStatus("copied");
     } catch {
+      if (id !== copyId.current) return;
       editor.current?.select();
       setStatus("manual");
-      return;
     }
-    setStatus("copied");
   }
 
   function copy() {

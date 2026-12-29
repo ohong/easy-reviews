@@ -84,13 +84,19 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
   }
 
   async function rephrase(avoid: string) {
-    const result = await regenerateReviewAction({ ...owner(), avoid });
-    if (result.ok) {
-      // Rephrasing also updates the stored draft.
-      lastSave.current = { text: result.text };
-      setFailedSave(undefined);
+    try {
+      const result = await regenerateReviewAction({ ...owner(), avoid });
+      if (result.ok) {
+        // Rephrasing also updates the stored draft.
+        lastSave.current = { text: result.text };
+        setFailedSave(undefined);
+      }
+      return result;
+    } catch (error) {
+      // The server may have replaced the draft before the response was lost.
+      lastSave.current = null;
+      throw error;
     }
-    return result;
   }
 
   async function handoff(text: string) {
