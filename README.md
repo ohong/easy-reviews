@@ -42,11 +42,14 @@ Server Components handle reads, Server Actions handle writes, and all secrets + 
 bun install                              # install deps
 bun run db:generate && bun run db:migrate   # apply Drizzle migrations
 bun dev                                  # run dev server at http://localhost:3000
+bun run build && bun run start           # run the standalone production build locally
 
 bun test                                 # run the test suite
 bun run typecheck                        # tsc --noEmit
 bun run lint                             # eslint
 ```
+
+Set `HOSTNAME` and `PORT` to change where the local production server listens. Relative SQLite paths still resolve from the project root.
 
 ### Environment
 
