@@ -109,6 +109,7 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
   }
 
   function onBlur(event: FocusEvent<HTMLTextAreaElement>) {
+    if (event.currentTarget.readOnly) return;
     // The draft buttons save their own result, which can replace the edit.
     if (event.relatedTarget?.closest("[data-draft-action]")) return;
     const text = event.currentTarget.value;
