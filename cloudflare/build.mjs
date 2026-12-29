@@ -19,7 +19,7 @@ const result = await Bun.build({
     {
       name: "static-browser",
       setup(build) {
-        build.onResolve({ filter: /^(next\/navigation|@\/app\/actions|\.\.\/actions)$/ }, () => ({
+        build.onResolve({ filter: /^(next\/navigation|@\/app\/actions|\.\.\/actions|\.\/tailored-review)$/ }, () => ({
           path: resolve("cloudflare/browser.tsx"),
         }));
         build.onResolve({ filter: /^next\/(link|image)$/ }, ({ path }) => ({

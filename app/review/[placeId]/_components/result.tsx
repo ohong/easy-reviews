@@ -6,13 +6,8 @@ import { Icon } from "@/components/ui/icon";
 import { StarDisplay } from "@/components/ui/star-rating";
 import { writeReviewUrl, type InterviewAnswers } from "@/lib/types";
 import { quickDraft } from "@/lib/quick-review";
-import { getSessionId } from "@/lib/session";
 import type { PlaceChoice } from "@/app/actions";
-import {
-  markHandoffAttemptedAction,
-  regenerateReviewAction,
-  saveFinalTextAction,
-} from "../actions";
+import { useSavedReview } from "./tailored-review";
 
 export function Result({
   reviewId,
@@ -37,6 +32,7 @@ export function Result({
   const [pending, startTransition] = useTransition();
   const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
   const [error, setError] = useState("");
+  const saved = useSavedReview(reviewId, initialText);
   const editor = useRef<HTMLTextAreaElement>(null);
   const url = place.placeId
     ? writeReviewUrl(place.placeId)
@@ -48,29 +44,18 @@ export function Result({
     setError("");
   }
 
-  async function persist(value: string) {
-    if (!reviewId) return;
-    try {
-      const result = await saveFinalTextAction({
-        reviewId,
-        finalText: value,
-        sessionId: getSessionId(),
-      });
-      if (!result.ok) setError(result.error);
-    } catch {
-      setError("Your changes couldn’t be saved. You can still copy the text.");
-    }
+  function restore(value: string, useAlternate = false) {
+    change(value);
+    setUndo(undefined);
+    setAlternate(useAlternate);
+    void saved?.save(value);
   }
 
   function rewrite() {
     startTransition(async () => {
       try {
-        if (reviewId) {
-          const res = await regenerateReviewAction({
-            reviewId,
-            sessionId: getSessionId(),
-            avoid: text,
-          });
+        if (saved) {
+          const res = await saved.rephrase(text);
           if (!res.ok) return setError(res.error);
           change(res.text);
         } else {
@@ -95,15 +80,12 @@ export function Result({
     setStatus("copied");
   }
 
-  async function copy() {
+  function copy() {
     // Both APIs need the original click, before the clipboard promise settles.
     void copyText();
     if (example) return;
     window.open(url, "_blank", "noopener,noreferrer");
-    if (reviewId) {
-      await persist(text);
-      await markHandoffAttemptedAction({ reviewId, sessionId: getSessionId() }).catch(() => {});
-    }
+    void saved?.handoff(text);
   }
 
   return (
@@ -126,23 +108,28 @@ export function Result({
           change(e.target.value);
           setUndo(undefined);
         }}
-        onBlur={() => void persist(text)}
+        onBlur={saved?.onBlur}
       />
       <div className="my-2 flex flex-wrap items-center justify-between gap-x-2">
         <button className="quiet" disabled={pending} onClick={onBack}>
           <Icon name="arrow" className="size-4 rotate-180" />
           Edit answers
         </button>
-        <div className="flex gap-4">
+        <div className="ml-auto flex flex-wrap gap-3">
+          {text !== initialText && (
+            <button
+              className="quiet min-w-11"
+              data-draft-action
+              onClick={() => restore(initialText)}
+              disabled={pending}
+            >
+              Reset
+            </button>
+          )}
           {undo !== undefined && (
             <button
-              className="quiet"
-              onClick={() => {
-                change(undo);
-                void persist(undo);
-                setUndo(undefined);
-                setAlternate(!alternate);
-              }}
+              className="quiet min-w-11"
+              onClick={() => restore(undo, !alternate)}
               disabled={pending}
             >
               Undo
@@ -159,7 +146,13 @@ export function Result({
           {error}
         </p>
       )}
-      <button className="primary-action w-full" onClick={copy} disabled={!text.trim() || pending}>
+      {saved?.renderWarning(text, pending)}
+      <button
+        data-draft-action
+        className="primary-action w-full"
+        onClick={copy}
+        disabled={!text.trim() || pending}
+      >
         <Icon name={status === "copied" ? "check" : "copy"} />
         {example ? (status === "copied" ? "Copied" : "Copy example") : "Copy & open Google Maps"}
       </button>
