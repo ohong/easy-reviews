@@ -170,10 +170,25 @@ test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still a
   expect(row(id).final_text).toBe(draft);
   await page.getByRole("alert").filter({ hasText: /saved/ }).waitFor();
   db.run("DROP TRIGGER reject_save");
-  const latest = "My latte was excellent, and I liked the quiet patio.";
-  await editor().fill(latest);
-  await button("Retry save").click();
-  await button("Retry save").waitFor({ state: "hidden" });
+  const retry = button("Retry save");
+  const retryText = "My latte was excellent, and I liked the quiet patio.";
+  const latest = "I enjoyed an excellent latte on the quiet patio.";
+  await editor().fill(retryText);
+  await page.context().route(
+    page.url(),
+    async (route) => {
+      const response = await route.fetch();
+      expect(row(id)).toMatchObject({ final_text: retryText, text_revision: 2 });
+      // The response removes the focused Retry button without a second click.
+      await editor().fill(latest);
+      await retry.focus();
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await retry.click();
+  await retry.waitFor({ state: "hidden" });
+  await until(() => row(id).final_text === latest);
   // Replay the original edit as if its upload finished after the retry.
   const late = await page.request.fetch(await failed);
   expect(late.ok()).toBe(true);
@@ -181,7 +196,7 @@ test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still a
     generated_text: draft,
     final_text: latest,
     handoff_attempted: 1,
-    text_revision: 2,
+    text_revision: 3,
   });
 });
 
