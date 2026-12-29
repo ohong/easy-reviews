@@ -112,7 +112,9 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
     // The draft buttons save their own result, which can replace the edit.
     if (event.relatedTarget?.closest("[data-draft-action]")) return;
     const text = event.currentTarget.value;
-    if (text !== failedSave) void save(text);
+    // A pending save of different text supersedes the earlier failure.
+    if (text === failedSave && lastSave.current === null) return;
+    void save(text);
   }
 
   function renderWarning(text: string, pending: boolean) {

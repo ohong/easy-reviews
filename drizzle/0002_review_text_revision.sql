@@ -1,0 +1,1 @@
+ALTER TABLE `reviews` ADD `text_revision` integer DEFAULT 0 NOT NULL;

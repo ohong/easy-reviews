@@ -82,8 +82,8 @@ export async function regenerateReviewAction(input: {
   try {
     const review = await getReview(input.reviewId);
     if (!review) return { ok: false, error: "We couldn't find that review." };
-    const userId = await getOptionalUserId();
-    assertOwner(review, {userId, sessionId: input.sessionId});
+    const owner = { userId: await getOptionalUserId(), sessionId: input.sessionId };
+    assertOwner(review, owner);
     const business = await businessFor(review.placeId);
     const text = await generateReview({
       business,
@@ -91,10 +91,9 @@ export async function regenerateReviewAction(input: {
       answers: review.answers,
       avoid: input.avoid ?? review.finalText,
     });
-    await replaceReviewText(input.reviewId, text, {
-      userId,
-      sessionId: input.sessionId,
-    });
+    const replaced = await replaceReviewText(review.id, text, review.textRevision, owner);
+    if (!replaced)
+      return { ok: false, error: "We kept your newer save. Try rephrasing again." };
     return { ok: true, text };
   } catch (err) {
     return { ok: false, error: friendly(err) };

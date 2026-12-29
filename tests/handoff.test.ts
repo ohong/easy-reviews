@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 describe("Result & handoff", () => {
-  test("the handoff migration preserves previously attempted and untouched reviews", () => {
+  test("existing reviews retain their handoff status and start at revision zero", () => {
     const db = new Database(":memory:");
     try {
       const migration = (file: string) => readFileSync(new URL("../drizzle/" + file, import.meta.url), "utf8");
@@ -14,8 +14,11 @@ describe("Result & handoff", () => {
       insert.run("attempted", 1);
       insert.run("untouched", 0);
       db.exec(migration("0001_review_handoff.sql"));
-      expect(db.query("SELECT id, handoff_attempted FROM reviews ORDER BY id").values()).toEqual([
-        ["attempted", 1], ["untouched", 0],
+      db.exec(migration("0002_review_text_revision.sql"));
+      const rows = db.query("SELECT id, handoff_attempted, text_revision, final_text FROM reviews ORDER BY id");
+      expect(rows.values()).toEqual([
+        ["attempted", 1, 0, "text"],
+        ["untouched", 0, 0, "text"],
       ]);
     } finally {
       db.close();

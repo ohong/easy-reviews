@@ -53,6 +53,7 @@ export const reviews = sqliteTable(
     answers: text("answers", { mode: "json" }).$type<InterviewAnswers>().notNull(),
     generatedText: text("generated_text").notNull(),
     finalText: text("final_text").notNull(),
+    textRevision: integer("text_revision").notNull().default(0),
     /** Best-effort funnel flag set when the user taps "Copy & open Google". */
     handoffAttempted: integer("handoff_attempted", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),

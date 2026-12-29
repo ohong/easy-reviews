@@ -134,6 +134,8 @@ test("AC-E2E-1: pasted Maps link, confirmation, edited draft and Google handoff"
   await button("Reset").click();
   expect(await editor().inputValue()).toBe(draft);
   await until(() => row(id).final_text === draft);
+  // One edit, one rephrase, Undo and Reset. Copying must not duplicate a save.
+  expect(row(id).text_revision).toBe(4);
 });
 
 test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still allow handoff", async () => {
@@ -173,6 +175,7 @@ test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still a
     generated_text: draft,
     final_text: latest,
     handoff_attempted: 1,
+    text_revision: 1,
   });
 });
 
