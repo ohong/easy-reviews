@@ -39,7 +39,6 @@ export function useTailoredInterview(placeId: string | null, showDraft: (draft: 
   if (!placeId || quick) return null;
 
   function generate(answers: InterviewAnswers, rating: number) {
-    setError("");
     startSubmit(async () => {
       try {
         const res = await generateReviewAction({
@@ -56,7 +55,14 @@ export function useTailoredInterview(placeId: string | null, showDraft: (draft: 
     });
   }
 
-  return { questions, submitting, error, skip: () => setQuick(true), generate };
+  return {
+    questions,
+    submitting,
+    error,
+    clearError: () => setError(""),
+    skip: () => setQuick(true),
+    generate,
+  };
 }
 
 export function useSavedReview(reviewId: string | undefined, initialText: string) {

@@ -33,6 +33,7 @@ export function ReviewFlow({
   }
 
   function complete(answers: InterviewAnswers, rating: number) {
+    interview?.clearError();
     if (draft && JSON.stringify(answers) === JSON.stringify(draft.answers)) {
       setEditing(false);
     } else if (interview) {
