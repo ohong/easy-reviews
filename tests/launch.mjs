@@ -203,7 +203,7 @@ test("AC-QR: select a branch by address and decode its downloaded PNG", async ()
     img.src = "data:image/png;base64," + data;
     await img.decode();
     const [code] = await new BarcodeDetector({ formats: ["qr_code"] }).detect(img);
-    return code.rawValue;
+    return { url: code.rawValue, width: img.naturalWidth, height: img.naturalHeight };
   }, png);
-  expect(decoded).toBe(target);
+  expect(decoded).toEqual({ url: target, width: 640, height: 640 });
 });
