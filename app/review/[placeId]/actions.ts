@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "node:crypto";
 import { prepareInterview, getStoredBusiness } from "@/lib/services/interview";
 import { getPlaceSummary } from "@/lib/places";
 import { generateReview } from "@/lib/ai/generate";
@@ -7,16 +8,58 @@ import {
   assertOwner,
   saveReview,
   getReview,
+  getReviewByIdempotencyKey,
   replaceReviewText,
   updateReviewText,
   markHandoffAttempted,
 } from "@/lib/services/reviews";
 import { getOptionalUserId } from "@/lib/auth-session";
 import { generateReviewInputSchema } from "@/lib/validations";
-import type { QuestionSet } from "@/lib/types";
+import { createSingleFlight } from "@/lib/single-flight";
+import type { InterviewAnswers, QuestionSet } from "@/lib/types";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 type SimpleResult = { ok: true } | { ok: false; error: string };
+
+const runGenerate = createSingleFlight<Result<{ reviewId: string; text: string; rating: number }>>();
+const runRegenerate = createSingleFlight<Result<{ text: string }>>();
+
+function sha256(value: string): string {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function ownerScope(userId: string | null, sessionId?: string): string | null {
+  if (userId) return `u:${userId}`;
+  if (sessionId) return `s:${sessionId}`;
+  return null;
+}
+
+function buildGenerateKeys(input: {
+  placeId: string;
+  rating: number;
+  answers: InterviewAnswers;
+  userId: string | null;
+  sessionId?: string;
+  idempotencyKey?: string;
+}): { persistedKey: string | null; flightKey: string } {
+  const scope = ownerScope(input.userId, input.sessionId);
+  if (input.idempotencyKey) {
+    const scoped = `${scope ?? "anon"}:k:${input.idempotencyKey}`;
+    return { persistedKey: scoped, flightKey: scoped };
+  }
+  const payloadHash = sha256(
+    JSON.stringify({
+      placeId: input.placeId,
+      rating: input.rating,
+      answers: input.answers,
+    }),
+  );
+  if (scope) {
+    const scoped = `${scope}:p:${payloadHash}`;
+    return { persistedKey: scoped, flightKey: scoped };
+  }
+  return { persistedKey: null, flightKey: `anon:p:${payloadHash}` };
+}
 
 function friendly(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : String(err);
@@ -58,20 +101,59 @@ export async function generateReviewAction(
   const parsed = generateReviewInputSchema.safeParse(raw);
   if (!parsed.success)
     return { ok: false, error: "Check your rating and answers, then try again." };
-  const { placeId, rating, answers, sessionId } = parsed.data;
+  const { placeId, rating, answers, sessionId, idempotencyKey } = parsed.data;
   try {
-    const business = await businessFor(placeId);
-    const text = await generateReview({ business, rating, answers });
     const userId = await getOptionalUserId();
-    const row = await saveReview({
+    const owner = { userId, sessionId };
+    const { persistedKey, flightKey } = buildGenerateKeys({
       placeId,
       rating,
       answers,
-      generatedText: text,
-      sessionId: sessionId ?? null,
       userId,
+      sessionId,
+      idempotencyKey,
     });
-    return { ok: true, reviewId: row.id, text, rating };
+
+    if (persistedKey) {
+      const existing = await getReviewByIdempotencyKey(persistedKey);
+      if (existing) {
+        assertOwner(existing, owner);
+        return {
+          ok: true,
+          reviewId: existing.id,
+          text: existing.generatedText,
+          rating: existing.rating,
+        };
+      }
+    }
+
+    return await runGenerate(flightKey, async () => {
+      if (persistedKey) {
+        const existing = await getReviewByIdempotencyKey(persistedKey);
+        if (existing) {
+          assertOwner(existing, owner);
+          return {
+            ok: true,
+            reviewId: existing.id,
+            text: existing.generatedText,
+            rating: existing.rating,
+          };
+        }
+      }
+
+      const business = await businessFor(placeId);
+      const text = await generateReview({ business, rating, answers });
+      const row = await saveReview({
+        placeId,
+        rating,
+        answers,
+        generatedText: text,
+        sessionId: sessionId ?? null,
+        userId,
+        idempotencyKey: persistedKey,
+      });
+      return { ok: true, reviewId: row.id, text: row.generatedText, rating: row.rating };
+    });
   } catch (err) {
     return {
       ok: false,
@@ -85,24 +167,43 @@ export async function regenerateReviewAction(input: {
   reviewId: string;
   sessionId?: string;
   avoid?: string;
+  idempotencyKey?: string;
 }): Promise<Result<{ text: string }>> {
   try {
     const review = await getReview(input.reviewId);
     if (!review) return { ok: false, error: "We couldn't find that review." };
     const userId = await getOptionalUserId();
-    assertOwner(review, {userId, sessionId: input.sessionId});
-    const business = await businessFor(review.placeId);
-    const text = await generateReview({
-      business,
-      rating: review.rating,
-      answers: review.answers,
-      avoid: input.avoid ?? review.finalText,
+    const owner = { userId, sessionId: input.sessionId };
+    assertOwner(review, owner);
+
+    const trimmedKey = input.idempotencyKey?.trim();
+    if (trimmedKey && review.lastRegenerateKey === trimmedKey) {
+      return { ok: true, text: review.generatedText };
+    }
+
+    const avoid = input.avoid ?? review.finalText;
+    const flightKey = trimmedKey
+      ? `${review.id}:k:${trimmedKey}`
+      : `${review.id}:a:${sha256(avoid)}`;
+
+    return await runRegenerate(flightKey, async () => {
+      const latest = await getReview(input.reviewId);
+      if (!latest) return { ok: false, error: "We couldn't find that review." };
+      assertOwner(latest, owner);
+      if (trimmedKey && latest.lastRegenerateKey === trimmedKey) {
+        return { ok: true, text: latest.generatedText };
+      }
+
+      const business = await businessFor(latest.placeId);
+      const text = await generateReview({
+        business,
+        rating: latest.rating,
+        answers: latest.answers,
+        avoid,
+      });
+      await replaceReviewText(input.reviewId, text, owner, trimmedKey);
+      return { ok: true, text };
     });
-    await replaceReviewText(input.reviewId, text, {
-      userId,
-      sessionId: input.sessionId,
-    });
-    return { ok: true, text };
   } catch (err) {
     return {
       ok: false,
