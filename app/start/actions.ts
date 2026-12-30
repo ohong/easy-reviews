@@ -23,6 +23,6 @@ export async function searchBusinessesAction(
     if (msg.includes("GOOGLE_API_KEY")) {
       return { ok: false, error: "Search isn't configured (missing Google API key)." };
     }
-    return { ok: false, error: "Search failed — please try again." };
+    return { ok: false, error: "Search failed. Try again." };
   }
 }

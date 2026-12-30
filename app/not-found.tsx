@@ -11,7 +11,7 @@ export default function NotFound() {
           We couldn&apos;t find that
         </h1>
         <p className="text-sm text-muted-foreground text-pretty">
-          That business or page isn&apos;t available. Start from the top?
+          That business or page isn&apos;t available.
         </p>
       </div>
       <Button size="lg" nativeButton={false} render={<Link href="/" />}>

@@ -15,7 +15,8 @@ export async function resolveLink(
   input: string,
   includeAddress = false,
 ): Promise<{ place: PlaceChoice } | { reviewPath: string } | { error: string }> {
-  if (typeof input !== "string" || input.length > 4096) return { error: "Try a shorter link." };
+  if (typeof input !== "string" || input.length > 4096)
+    return { error: "That link is too long. Enter the business name and city instead." };
   try {
     const result = await resolveMapsInput(input);
     if (features.places && result.placeId) {

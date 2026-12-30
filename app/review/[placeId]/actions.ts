@@ -18,7 +18,7 @@ import type { QuestionSet } from "@/lib/types";
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 type SimpleResult = { ok: true } | { ok: false; error: string };
 
-function friendly(err: unknown): string {
+function friendly(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg.includes("ANTHROPIC_API_KEY"))
     return "Review generation isn't configured yet — the server is missing its Anthropic API key.";
@@ -26,7 +26,7 @@ function friendly(err: unknown): string {
     return "Business lookup isn't configured yet — the server is missing its Google API key.";
   if (msg === "Forbidden") return "You can't edit this review.";
   if (msg === "Not found") return "We couldn't find that review.";
-  return "Something went wrong. Please try again.";
+  return fallback;
 }
 
 async function businessFor(placeId: string) {
@@ -44,7 +44,10 @@ export async function prepareInterviewAction(
     const { questionSet } = await prepareInterview(placeId);
     return { ok: true, questionSet };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "Couldn’t load tailored questions. You can use quick questions instead."),
+    };
   }
 }
 
@@ -53,7 +56,8 @@ export async function generateReviewAction(
   raw: unknown,
 ): Promise<Result<{ reviewId: string; text: string; rating: number }>> {
   const parsed = generateReviewInputSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: "Invalid submission." };
+  if (!parsed.success)
+    return { ok: false, error: "Check your rating and answers, then try again." };
   const { placeId, rating, answers, sessionId } = parsed.data;
   try {
     const business = await businessFor(placeId);
@@ -69,7 +73,10 @@ export async function generateReviewAction(
     });
     return { ok: true, reviewId: row.id, text, rating };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "We couldn’t make your draft. Your answers are still here. Try again."),
+    };
   }
 }
 
@@ -97,7 +104,10 @@ export async function regenerateReviewAction(input: {
     });
     return { ok: true, text };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "Couldn’t rephrase. Your draft is unchanged. Try again."),
+    };
   }
 }
 
@@ -115,7 +125,10 @@ export async function saveFinalTextAction(input: {
     });
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "Your changes couldn’t be saved. You can still copy the text."),
+    };
   }
 }
 
