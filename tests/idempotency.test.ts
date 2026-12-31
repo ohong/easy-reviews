@@ -15,7 +15,6 @@ mock.module("@/lib/env", () => ({
     ANTHROPIC_API_KEY: "test-anthropic-key",
     ANTHROPIC_MODEL: "test-model",
     GOOGLE_API_KEY: "test-google-key",
-    FAL_KEY: "test-fal-key",
     DATABASE_URL: ":memory:",
     BETTER_AUTH_URL: "http://localhost:3000",
   },
@@ -23,11 +22,9 @@ mock.module("@/lib/env", () => ({
     anthropic: true,
     places: true,
     googleAuth: false,
-    imageGeneration: true,
   },
   requireAnthropicKey: () => "test-anthropic-key",
   requireGoogleKey: () => "test-google-key",
-  requireFalKey: () => "test-fal-key",
 }));
 
 // ── In-memory SQLite + Drizzle (runs real drizzle/ migrations) ───────────────
@@ -52,7 +49,6 @@ const counts = {
   placesDetails: 0,
   placesSummary: 0,
   placesAutocomplete: 0,
-  falGenerate: 0,
 };
 
 function resetCounts() {
@@ -62,7 +58,6 @@ function resetCounts() {
   counts.placesDetails = 0;
   counts.placesSummary = 0;
   counts.placesAutocomplete = 0;
-  counts.falGenerate = 0;
 }
 
 mock.module("@/lib/anthropic", () => ({
@@ -165,7 +160,7 @@ const {
   saveFinalTextAction,
   markHandoffAttemptedAction,
 } = await import("@/app/review/[placeId]/actions");
-const { generateSignAction, generateQrAction } = await import(
+const { generateQrAction } = await import(
   "@/app/for-business/actions"
 );
 const { deleteReview, claimAnonymousReviews, getReview } = await import(
@@ -263,18 +258,6 @@ function installFetchMock() {
         primaryTypeDisplayName: { text: "Cafe" },
         location: { latitude: 30.26, longitude: -97.74 },
         rating: 4.7,
-      });
-    }
-
-    if (url.startsWith("https://fal.run/fal-ai/nano-banana-2")) {
-      const n = ++counts.falGenerate;
-      await delay(25);
-      return Response.json({
-        images: [
-          {
-            url: `data:image/png;base64,${Buffer.from(`fake-sign-${n}`).toString("base64")}`,
-          },
-        ],
       });
     }
 
@@ -409,20 +392,6 @@ describe("Concurrent double-fire idempotency harness", () => {
       expect(r1.text).toBe(r2.text);
       expect(stored?.finalText).toBe(r1.text);
       expect(stored?.generatedText).toBe(r1.text);
-    }
-  });
-
-  test("4. generateSignAction — double-fire calls fal.ai once and returns identical PNG", async () => {
-    const [r1, r2] = await fireConcurrently(
-      () => generateSignAction("Cedar Coffee"),
-      () => generateSignAction("Cedar Coffee"),
-    );
-
-    expect(r1.ok).toBe(true);
-    expect(r2.ok).toBe(true);
-    expect(counts.falGenerate).toBe(1);
-    if (r1.ok && r2.ok) {
-      expect(r1.png).toBe(r2.png);
     }
   });
 

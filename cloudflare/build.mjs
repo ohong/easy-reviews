@@ -13,6 +13,7 @@ const result = await Bun.build({
   target: "browser",
   external: ["/street.webp", "/street-compact.webp"],
   minify: true,
+  splitting: true,
   naming: "[name]-[hash].[ext]",
   define: { "process.env.NODE_ENV": '"production"' },
   plugins: [
@@ -41,7 +42,7 @@ const result = await Bun.build({
 if (!result.success) throw new AggregateError(result.logs);
 const output = (ext) =>
   result.outputs
-    .find((file) => file.path.endsWith(ext))
+    .find((file) => file.path.includes("/client-") && file.path.endsWith(ext))
     .path.split("/")
     .pop();
 const css = await postcss([tailwind({ optimize: true })]).process(

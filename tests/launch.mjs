@@ -217,7 +217,7 @@ test("AC-QR: select a branch by address and decode its downloaded PNG", async ()
   await button("Copy link").click();
   expect(await page.evaluate(() => window.copied)).toBe(target);
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download PNG" }).click();
+  await page.getByRole("link", { name: "Download QR code as PNG" }).click();
   const png = readFileSync(await (await download).path(), "base64");
   const decoded = await page.evaluate(async (data) => {
     const img = new Image();

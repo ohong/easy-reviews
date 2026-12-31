@@ -231,20 +231,21 @@
 
 ## 6. Business QR self-serve
 
-**Headline:** Get a QR that writes your reviews for you.
-**Subheadline:** Customers scan, answer a few taps, and post an honest Google review — no app, no account.
+**Headline**
 
-**Search:** placeholder `Search for your business` · helper `Pick your Google listing so the code points to the right place.`
+Get a review _QR code_
 
-**After selection:** QR preview + link.
-- **Primary CTA:** Download QR (PNG) · `Copy link`
-- Helper: Print it on receipts, table tents, or the counter.
+**Subheadline**
 
-**Reassurance line:** Reviews stay honest — they're written from each customer's real visit, and customers post them from their own account.
+Enter your business name and city to get a counter sign, QR code and review link.
 
-### Why
-- This page sells the *business* on the tool, so the value flips to "more good reviews, less asking." But the honesty line stays — it's the reason the tool survives, and businesses should understand it's not a rating farm.
-- "no app, no account" removes the customer-friction objection a business owner will immediately have.
+**After selection**
+
+Show “Keep review requests fair” and all four rules before the downloads. Offer **Download PDF** and **Download PNG** for the selected sign. Keep standalone downloads and printing under **QR code only**.
+
+**Printed invitation**
+
+Portrait asks “How was _your visit?_” and landscape says “Tell us about _your visit._” Both invite customers to “Scan to share an honest Google review.” Welcome every experience without suggesting a rating, an incentive or a deadline.
 
 ---
 
