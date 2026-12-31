@@ -21,6 +21,7 @@ export const generateReviewInputSchema = z.object({
   rating: z.number().int().min(1).max(5),
   answers: z.array(interviewAnswerSchema).max(20),
   sessionId: z.string().max(100).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
 });
 
 export type GenerateReviewInput = z.infer<typeof generateReviewInputSchema>;

@@ -16,11 +16,12 @@ export type QrResult =
 
 export async function generateQrAction(input: z.input<typeof destination>): Promise<QrResult> {
   const parsed = destination.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "That business id looks off." };
+  if (!parsed.success)
+    return { ok: false, error: "Select a business from search or enter a valid business name." };
 
   try {
     return await businessQr(parsed.data);
   } catch {
-    return { ok: false, error: "Couldn't generate the QR code — try again." };
+    return { ok: false, error: "Couldn’t create the QR code." };
   }
 }

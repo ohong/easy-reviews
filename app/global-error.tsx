@@ -24,11 +24,8 @@ export default function GlobalError({
         }}
       >
         <h1 style={{ fontSize: "1.5rem", fontWeight: 600, margin: 0 }}>
-          Something went wrong
+          This page couldn’t load
         </h1>
-        <p style={{ color: "#787c66", maxWidth: "24rem", margin: 0 }}>
-          The app hit an unexpected error. Please reload.
-        </p>
         <button
           onClick={() => reset()}
           style={{

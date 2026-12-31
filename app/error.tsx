@@ -21,14 +21,9 @@ export default function Error({
       <div className="flex size-14 items-center justify-center rounded-2xl bg-terracotta-tint text-terracotta">
         <TriangleAlert className="size-7" />
       </div>
-      <div className="flex flex-col gap-2">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          Something went wrong
-        </h1>
-        <p className="text-sm text-muted-foreground text-pretty">
-          An unexpected error occurred. Please try again.
-        </p>
-      </div>
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">
+        This page couldn’t load
+      </h1>
       <Button size="lg" onClick={reset}>
         Try again
       </Button>

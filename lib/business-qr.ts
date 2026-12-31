@@ -13,10 +13,17 @@ export function qrFileSlug(name: string, address: string | null) {
       .slice(0, limit)
       .join("")
       .replace(/^-|-$/g, "");
-  const business = part(name, 40) || "business";
   const [first, next] = (address ?? "").split(/[,，،]/, 2);
   const street = next && /^\p{Nd}+$/u.test(first.trim()) ? `${first} ${next}` : first;
-  const branch = part(street.trim(), 56 - Array.from(business).length);
+  const full = part(street.trim(), Infinity);
+  const reserved = Math.min(24, Array.from(full).length);
+  const business = part(name, Math.min(40, 56 - reserved)) || "business";
+  const limit = 56 - Array.from(business).length;
+  let branch = part(full, limit);
+  // Keep a final qualifier such as North or South when the street is too long.
+  const suffix = full.slice(full.lastIndexOf("-") + 1);
+  const room = limit - Array.from(suffix).length - 1;
+  if (branch !== full && room >= 4) branch = `${part(full, room)}-${suffix}`;
   return branch ? `${business}-${branch}` : business;
 }
 
