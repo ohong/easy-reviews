@@ -1,18 +1,5 @@
-// §1 Happy path smoke (WS-A..D end-to-end). The flows that must never break.
-// Implement with Playwright against a running build; mock Places/LLM at the
-// service boundary for deterministic PR CI, live nightly.
+// The two launch journeys run against the production build in tests/launch.mjs.
 import { describe, test } from "bun:test";
-
-describe("E2E smoke", () => {
-  test.todo(
-    "AC-E2E-1: pasted URL → confirm → interview → grounded 40–80w review → suggested stars → copy & open Google → reviews row handoffAttempted=true",
-    () => {},
-  );
-  test.todo(
-    "AC-E2E-2: /review?placeId=… → NO confirmation card → interview → … → handoff attempt",
-    () => {},
-  );
-});
 
 describe("Cross-cutting (non-functional)", () => {
   test.todo("AC-NFR-1: no secret leakage to client (see AC-RES-8)", () => {});

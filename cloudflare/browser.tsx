@@ -15,6 +15,8 @@ export function Image({
 
 export const usePathname = () => location.pathname.replace(/\/$/, "") || "/";
 export const useRouter = () => ({ push: (url: string) => location.assign(url) });
+export const useTailoredInterview = () => null;
+export const useSavedReview = () => null;
 
 export async function searchBusinessesAction(input: string): Promise<SearchState> {
   const response = await fetch(
@@ -41,14 +43,6 @@ export async function resolveLink(input: string) {
 }
 
 // Provider-backed controls are disabled in the static build. Fail closed if that changes.
-async function unavailable(): Promise<never> {
+export async function generateSignAction(): Promise<never> {
   throw new Error("This feature needs the server edition of Easy Reviews.");
 }
-export {
-  unavailable as generateSignAction,
-  unavailable as prepareInterviewAction,
-  unavailable as generateReviewAction,
-  unavailable as regenerateReviewAction,
-  unavailable as saveFinalTextAction,
-  unavailable as markHandoffAttemptedAction,
-};

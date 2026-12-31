@@ -392,6 +392,7 @@ describe("Concurrent double-fire idempotency harness", () => {
     const input = {
       reviewId: initial.reviewId,
       sessionId: "sess_regen",
+      revision: 1,
       avoid: initial.text,
     };
 
@@ -473,12 +474,14 @@ describe("Concurrent double-fire idempotency harness", () => {
       () =>
         saveFinalTextAction({
           reviewId: created.reviewId,
+          revision: 1,
           finalText: edited,
           sessionId: "sess_edit",
         }),
       () =>
         saveFinalTextAction({
           reviewId: created.reviewId,
+          revision: 1,
           finalText: edited,
           sessionId: "sess_edit",
         }),
@@ -631,12 +634,14 @@ describe("Concurrent double-fire idempotency harness", () => {
     const regen1 = await regenerateReviewAction({
       reviewId: first.reviewId,
       sessionId: "sess_retry",
+      revision: 1,
       avoid: first.text,
       idempotencyKey: "req-regen-1",
     });
     const regenRetry = await regenerateReviewAction({
       reviewId: first.reviewId,
       sessionId: "sess_retry",
+      revision: 1,
       avoid: first.text,
       idempotencyKey: "req-regen-1",
     });

@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import crypto from "node:crypto";
 import { prepareInterview, getStoredBusiness } from "@/lib/services/interview";
 import { getPlaceSummary } from "@/lib/places";
@@ -9,7 +10,6 @@ import {
   saveReview,
   getReview,
   getReviewByIdempotencyKey,
-  replaceReviewText,
   updateReviewText,
   markHandoffAttempted,
 } from "@/lib/services/reviews";
@@ -162,38 +162,51 @@ export async function generateReviewAction(
   }
 }
 
+const reviewWrite = z.object({
+  reviewId: z.uuid(),
+  sessionId: generateReviewInputSchema.shape.sessionId,
+  revision: z.int().positive(),
+});
+const rephraseInput = reviewWrite.extend({
+  avoid: z.string().optional(),
+  idempotencyKey: generateReviewInputSchema.shape.idempotencyKey,
+});
+const saveTextInput = reviewWrite.extend({ finalText: z.string() });
+const staleRephrase = { ok: false, error: "We kept your newer save. Try rephrasing again." } as const;
+
 /** Produce a fresh take under the same constraints, replacing the stored text. */
-export async function regenerateReviewAction(input: {
-  reviewId: string;
-  sessionId?: string;
-  avoid?: string;
-  idempotencyKey?: string;
-}): Promise<Result<{ text: string }>> {
+export async function regenerateReviewAction(
+  input: z.input<typeof rephraseInput>,
+): Promise<Result<{ text: string }>> {
+  const parsed = rephraseInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid submission." };
+  const { reviewId, sessionId, revision, avoid: requestedText, idempotencyKey: trimmedKey } = parsed.data;
   try {
-    const review = await getReview(input.reviewId);
+    const review = await getReview(reviewId);
     if (!review) return { ok: false, error: "We couldn't find that review." };
     const userId = await getOptionalUserId();
-    const owner = { userId, sessionId: input.sessionId };
+    const owner = { userId, sessionId };
     assertOwner(review, owner);
 
-    const trimmedKey = input.idempotencyKey?.trim();
     if (trimmedKey && review.lastRegenerateKey === trimmedKey) {
       return { ok: true, text: review.generatedText };
     }
 
-    const avoid = input.avoid ?? review.finalText;
+    if (review.textRevision >= revision) return staleRephrase;
+    const avoid = requestedText ?? review.finalText;
     const flightKey = trimmedKey
       ? `${review.id}:k:${trimmedKey}`
-      : `${review.id}:a:${sha256(avoid)}`;
+      : `${review.id}:r:${revision}:a:${sha256(avoid)}`;
 
     return await runRegenerate(flightKey, async () => {
-      const latest = await getReview(input.reviewId);
+      const latest = await getReview(reviewId);
       if (!latest) return { ok: false, error: "We couldn't find that review." };
       assertOwner(latest, owner);
       if (trimmedKey && latest.lastRegenerateKey === trimmedKey) {
         return { ok: true, text: latest.generatedText };
       }
 
+      if (latest.textRevision >= revision) return staleRephrase;
       const business = await businessFor(latest.placeId);
       const text = await generateReview({
         business,
@@ -201,7 +214,8 @@ export async function regenerateReviewAction(input: {
         answers: latest.answers,
         avoid,
       });
-      await replaceReviewText(input.reviewId, text, owner, trimmedKey);
+      const replaced = await updateReviewText(reviewId, text, revision, owner, "rephrase", trimmedKey);
+      if (!replaced) return staleRephrase;
       return { ok: true, text };
     });
   } catch (err) {
@@ -213,17 +227,16 @@ export async function regenerateReviewAction(input: {
 }
 
 /** Persist inline edits to the review text. */
-export async function saveFinalTextAction(input: {
-  reviewId: string;
-  finalText: string;
-  sessionId?: string;
-}): Promise<SimpleResult> {
+export async function saveFinalTextAction(
+  input: z.input<typeof saveTextInput>,
+): Promise<SimpleResult> {
+  const parsed = saveTextInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid submission." };
+  const { reviewId, sessionId, revision, finalText } = parsed.data;
   try {
-    const userId = await getOptionalUserId();
-    await updateReviewText(input.reviewId, input.finalText.slice(0, 2000), {
-      userId,
-      sessionId: input.sessionId,
-    });
+    const owner = { userId: await getOptionalUserId(), sessionId };
+    const saved = await updateReviewText(reviewId, finalText.slice(0, 2000), revision, owner, "edit");
+    if (!saved) return { ok: false, error: "We kept your newer save." };
     return { ok: true };
   } catch (err) {
     return {

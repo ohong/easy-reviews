@@ -385,10 +385,6 @@ body:has(.landing) {
   .finder form > svg { display: none; }
   .finder input { margin: 0; }
 }
-@media (width < 315px) {
-  header { flex-wrap: wrap; }
-  header nav { margin-left: auto; }
-}
 body:has(.review-shell) {
   background: var(--paper) url(/neighborhood.webp) center bottom / 100% auto no-repeat;
 }

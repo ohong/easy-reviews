@@ -15,15 +15,15 @@ import {
 export function SiteHeader() {
   const business = usePathname() === "/for-business";
   return (
-    <header className="relative z-10 flex items-center justify-between gap-1 px-[4.5%] py-4 sm:py-7">
+    <header className="relative z-10 flex flex-wrap items-center gap-1 px-[4.5%] py-4 sm:py-7">
       <Link
         href="/"
-        className="flex min-h-11 items-center gap-1.5 whitespace-nowrap font-heading text-[clamp(1rem,5.1vw,1.4rem)] font-semibold tracking-[-.05em] sm:text-[1.65rem]"
+        className="flex min-h-11 items-center gap-1.5 font-heading text-[clamp(1rem,5.1vw,1.4rem)] font-semibold tracking-[-.05em] sm:text-[1.65rem]"
       >
         <LogoMark className="h-auto w-[clamp(2.5rem,12vw,3.5rem)] sm:w-16" />
         Easy Reviews
       </Link>
-      <nav className="flex items-center gap-0 text-sm sm:gap-6 font-medium">
+      <nav className="ml-auto flex items-center gap-0 text-sm sm:gap-6 font-medium">
         <Dialog>
           <DialogTrigger
             aria-label="How it works"
@@ -59,7 +59,7 @@ export function SiteHeader() {
         </Dialog>
         <Link
           href={business ? "/" : "/for-business"}
-          className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-primary/30 px-3 text-[.8rem] transition-colors hover:bg-secondary sm:px-5 sm:text-sm"
+          className="flex min-h-11 items-center gap-2 rounded-full border border-primary/30 px-3 text-[.8rem] transition-colors hover:bg-secondary sm:px-5 sm:text-sm"
         >
           <Icon
             name={business ? "arrow" : "store"}

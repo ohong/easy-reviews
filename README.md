@@ -42,11 +42,26 @@ Server Components handle reads, Server Actions handle writes, and all secrets + 
 bun install                              # install deps
 bun run db:generate && bun run db:migrate   # apply Drizzle migrations
 bun dev                                  # run dev server at http://localhost:3000
+bun run build && bun run start           # run the standalone production build locally
 
 bun test                                 # run the test suite
 bun run typecheck                        # tsc --noEmit
 bun run lint                             # eslint
 ```
+
+Set `HOSTNAME` and `PORT` to change where the local production server listens. Relative SQLite paths still resolve from the project root.
+
+### Launch checks
+
+`bun run test:e2e` builds the standalone app and runs the pasted-link, QR entry, and business QR journeys in Chromium at 375px. The checks use a temporary SQLite file, local Google Places and Anthropic responses, and an intercepted Google handoff. They need no provider credentials and leave your clipboard alone.
+
+Use Node 22.18+ and an existing Playwright Core installation with matching Chromium and QR support in `BarcodeDetector` (tested on macOS). If Bun cannot resolve `playwright-core`, point it to the installed module.
+
+```bash
+PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs bun run test:e2e
+```
+
+The browser checks are opt-in. A separately scheduled `bun run smoke:ai` would use live credentials and incur provider charges. Leave it disabled unless a budget and schedule are approved.
 
 ### Environment
 

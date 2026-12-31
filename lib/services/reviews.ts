@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { businesses, reviews } from "@/lib/db/schema";
 import type { InterviewAnswers } from "@/lib/types";
@@ -79,39 +79,33 @@ export function assertOwner(row: typeof reviews.$inferSelect, owner: Owner): voi
   }
 }
 
+/** An older save can arrive while a newer rephrase is still generating. */
 export async function updateReviewText(
   id: string,
-  finalText: string,
-  owner: Owner,
-) {
-  const row = await getReview(id);
-  if (!row) throw new Error("Not found");
-  assertOwner(row, owner);
-  await db
-    .update(reviews)
-    .set({ finalText, updatedAt: new Date() })
-    .where(eq(reviews.id, id));
-}
-
-/** Regeneration replaces both the generated text and the (un-edited) final text. */
-export async function replaceReviewText(
-  id: string,
   text: string,
+  revision: number,
   owner: Owner,
+  source: "edit" | "rephrase",
   regenerateKey?: string,
 ) {
   const row = await getReview(id);
   if (!row) throw new Error("Not found");
   assertOwner(row, owner);
-  await db
+  const { changes } = await db
     .update(reviews)
     .set({
-      generatedText: text,
+      generatedText: source === "rephrase" ? text : undefined,
       finalText: text,
-      ...(regenerateKey ? { lastRegenerateKey: regenerateKey } : {}),
+      textRevision: revision,
+      lastRegenerateKey: source === "rephrase" ? regenerateKey ?? null : undefined,
       updatedAt: new Date(),
     })
-    .where(eq(reviews.id, id));
+    .where(and(eq(reviews.id, id), lt(reviews.textRevision, revision)));
+  if (changes === 1) return true;
+  // A retry of an already committed edit is a success, but a stale write is not.
+  if (source !== "edit") return false;
+  const current = await getReview(id);
+  return current?.textRevision === revision && current.finalText === text;
 }
 
 export async function markHandoffAttempted(id: string, owner: Owner) {
