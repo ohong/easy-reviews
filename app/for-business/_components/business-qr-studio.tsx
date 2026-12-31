@@ -13,11 +13,12 @@ export function BusinessQrStudio({ lookupEnabled }: { lookupEnabled: boolean }) 
   const [picked, setPicked] = useState<PlaceChoice>();
   const [qr, setQr] = useState<QrResult>();
   const [pending, startTransition] = useTransition();
-  const [copy, setCopy] = useState("Copy link");
+  const [copy, setCopy] = useState<{ place: PlaceChoice; status: keyof typeof copyLabels }>();
+  // A clipboard write can finish after the merchant has selected another branch.
+  const copyStatus = copy && copy.place === picked ? copy.status : "idle";
 
   function pick(place: PlaceChoice) {
     setPicked(place);
-    setCopy("Copy link");
     setQr(undefined);
     startTransition(async () => {
       try {
@@ -153,17 +154,19 @@ export function BusinessQrStudio({ lookupEnabled }: { lookupEnabled: boolean }) 
               />
               <button
                 className="quiet"
+                disabled={copy?.status === "pending"}
                 onClick={async () => {
+                  setCopy({ place: picked, status: "pending" });
                   try {
                     await navigator.clipboard.writeText(qr.url);
-                    setCopy("Copied");
+                    setCopy({ place: picked, status: "copied" });
                   } catch {
-                    setCopy("Copy manually");
+                    setCopy({ place: picked, status: "failed" });
                   }
                 }}
               >
-                <Icon name={copy === "Copied" ? "check" : "copy"} className="size-4" />
-                {copy}
+                <Icon name={copyStatus === "copied" ? "check" : "copy"} className="size-4" />
+                {copyLabels[copyStatus]}
               </button>
             </div>
             <a className="quiet" href={qr.url} target="_blank" rel="noreferrer">
@@ -175,3 +178,10 @@ export function BusinessQrStudio({ lookupEnabled }: { lookupEnabled: boolean }) 
     </div>
   );
 }
+
+const copyLabels = {
+  idle: "Copy link",
+  pending: "Copying…",
+  copied: "Copied",
+  failed: "Copy manually",
+};
