@@ -118,7 +118,9 @@ export function BusinessSearch({
     if (pending) return;
     if (!name || (!link && name.length > 200)) {
       setError(
-        !name ? "Enter a business name or Google Maps link." : "Use a shorter business name.",
+        !name
+          ? "Enter a business name or Google Maps link."
+          : "Business name must be 200 characters or fewer.",
       );
       input.current?.focus();
       return;

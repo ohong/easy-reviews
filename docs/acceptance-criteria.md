@@ -8,9 +8,9 @@
 > **Status legend:** ☐ not implemented · ◐ partial · ☑ passing
 > **Priority:** `P0` blocks launch · `P1` launch-quality · `P2` polish
 >
-> Executable mirror lives in `tests/` (Bun test runner). The fully-specified seam
-> (B↔C question-set contract) is enforced now in `tests/contract.test.ts`; UI flows
-> are `test.todo` placeholders that get wired to selectors as the build lands.
+> The Bun tests in `tests/` include the question-set contract in `tests/contract.test.ts`.
+> `bun run test:e2e` runs the launch journeys and QR checks in `tests/launch.mjs`
+> against a production build. Other pending scenarios use `test.todo`.
 
 ---
 
@@ -58,7 +58,7 @@ invented dish names, a server's name, a specific price, a date, an event.
 
 ## 1. Happy path (end-to-end smoke) — `P0`
 
-The single flow that must never break. If only one test runs in CI, it's this.
+The pasted-link and QR journeys both end with the user posting their own review on Google.
 
 ```
 AC-E2E-1 [P0] Pasted URL → Google handoff                → FR-1..4
@@ -266,7 +266,7 @@ AC-OUT-1 [P0] Editable draft pre-filled                     → FR-4.1
 
 AC-OUT-2 [P0] Suggested stars == Q1 rating                  → FR-4.2, copy §5
   Given   Q1 rating == 4
-  Then    the result shows "You rated this ★★★★☆. Set the same in Google."
+  Then    the result shows four stars and reminds the user to set their stars on Google
   And     this is advisory copy only — no claim that the app sets stars
 
 AC-OUT-3 [P0] Copy & open Google                            → FR-4.3
@@ -282,13 +282,20 @@ AC-OUT-4 [P0] Handoff attempt recorded                   → FR-4.4
 
 AC-OUT-5 [P1] Clipboard-unsupported fallback                → copy §errors
   Given   a browser where clipboard write fails
-  Then    "Couldn't copy automatically. Select the text and copy it…" is shown
+  Then    the editor selects the review and shows "Copy the selected text manually."
   And     the Google link still opens / is available
 
-AC-OUT-6 [P2] Refine chips work                             → copy §4
-  Given   Shorter/Longer/More casual/Reset chips
-  Then    each produces a correspondingly adjusted draft still meeting AC-GEN-1..3
-  And     Reset restores the original generated_text
+AC-OUT-6 [P2] Draft controls match their labels             → copy §4
+  When    the user chooses Rephrase, then Undo
+  Then    the text from immediately before that rephrase returns
+  And     Reset restores the first draft for these answers, even after edits,
+          without generating a new review
+
+AC-OUT-7 [P0] Recover from an edit that failed to save       → FR-4.1
+  When    a stored draft cannot be saved
+  Then    the editor retains the text and offers Retry save
+  And     the Google handoff remains available
+  And     a successful retry saves the current text and clears the warning
 ```
 
 ---
@@ -327,15 +334,17 @@ AC-QR-1 [P1] Business self-search & select                  → FR-6.1
 AC-QR-2 [P1] QR + link encode the right route               → FR-6.2
   Given   a selected listing
   Then    a QR code and a copyable link are produced
-  And     both encode /review?placeId=<that id> exactly
-  And     scanning/opening the link enters AC-E2E-2 (no confirmation card)
+  And     both include the selected placeId on the public site
+  And     a named listing uses /review/manual?name=…&placeId=… to preserve its name
+  And     an ID alone uses /review?placeId=…
+  And     opening either link starts at the rating without a confirmation card
 
 AC-QR-3 [P1] Downloadable QR                                 → FR-6.3
   Then    the QR is downloadable as PNG (and/or SVG)
   And     the downloaded image scans to the correct URL
 
 AC-QR-4 [P2] Copy link affordance                            → copy §6
-  Then    "Copy link" places the /review?placeId=… URL on the clipboard
+  Then    "Copy link" places the exact URL encoded by the QR on the clipboard
 ```
 
 ---
@@ -373,7 +382,7 @@ AC-NFR-7 [P1] One-review-per-visit posture— no bulk/loop submission endpoint e
 | FR-3.3 | AC-GEN-3,-4,-5 |
 | FR-3.4/.5 | AC-GEN-6 |
 | FR-3.6 | AC-GEN-7 |
-| FR-4.1 | AC-OUT-1 |
+| FR-4.1 | AC-OUT-1, -6, -7 |
 | FR-4.2 | AC-OUT-2 |
 | FR-4.3 | AC-OUT-3 |
 | FR-4.4 | AC-OUT-4 |
@@ -387,11 +396,13 @@ Every FR maps to at least one scenario. Gaps surface here first.
 
 ---
 
-## Open questions (resolve before wiring automated E2E)
+## Browser checks
 
-- **E2E framework?** Playwright assumed for browser flows. Confirm vs. alternative.
-- **Places/LLM in CI:** mock at the service boundary (recommended — deterministic, no
-  cost/quota) or hit live APIs in a nightly job? Default: mock for PR CI, live nightly.
+Playwright uses local responses for Places and Anthropic and intercepts the Google
+destination. See the [launch checks](../README.md#launch-checks) for prerequisites.
+
+## Open questions
+
 - **Grounding/sentiment assertions:** LLM-judge (Claude) vs. deterministic string
   rules. Default: deterministic denylist + entity-traceability for PR CI; LLM-judge nightly.
 - **Word-count bounds:** spec says 40–80 "default ~"; treat as hard pass bounds or soft?

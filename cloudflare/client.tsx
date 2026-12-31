@@ -1,8 +1,12 @@
+import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing } from "@/app/_components/landing";
 import { SiteHeader } from "@/components/site-header";
 import { ReviewFlow } from "@/app/review/[placeId]/_components/review-flow";
-import { BusinessQrStudio } from "@/app/for-business/_components/business-qr-studio";
+
+const BusinessQrStudio = lazy(async () => ({
+  default: (await import("@/app/for-business/_components/business-qr-studio")).BusinessQrStudio,
+}));
 
 function App() {
   const path = location.pathname.replace(/\/$/, "");
@@ -14,7 +18,9 @@ function App() {
   if (path === "/for-business") {
     return (
       <main className="review-shell">
-        <BusinessQrStudio lookupEnabled />
+        <Suspense fallback={<p role="status">Loading QR studio…</p>}>
+          <BusinessQrStudio lookupEnabled />
+        </Suspense>
       </main>
     );
   }

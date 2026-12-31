@@ -170,13 +170,13 @@
 
 **Editor:** business card + editable review text.
 
-**Refine chips:** `Shorter` · `Longer` · `More casual` · `Reset`
+**Draft controls** include `Rephrase`, `Undo` for the last rephrase, and `Reset` to restore the first draft.
 
 **Grounding badge:** 🔒 Grounded in your answers — only what you told us.
 
 **Primary CTA:** Continue to post →
 
-**Secondary:** Regenerate
+**Secondary** action is `Edit answers`.
 
 ### Alternatives
 **Headline**
