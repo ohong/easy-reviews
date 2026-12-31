@@ -18,12 +18,13 @@ export type QrResult =
 
 export async function generateQrAction(input: z.input<typeof destination>): Promise<QrResult> {
   const parsed = destination.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "That business id looks off." };
+  if (!parsed.success)
+    return { ok: false, error: "Select a business from search or enter a valid business name." };
 
   try {
     return await businessQr(parsed.data);
   } catch {
-    return { ok: false, error: "Couldn't generate the QR code — try again." };
+    return { ok: false, error: "Couldn’t create the QR code." };
   }
 }
 
@@ -37,7 +38,12 @@ const businessNameSchema = z.string().trim().min(1).max(200);
 
 export type SignResult = { ok: true; png: string } | { ok: false; error: string };
 
-export async function generateSignAction(businessName: string): Promise<SignResult> {
+const idempotencyKeySchema = z.string().trim().min(1).max(128).optional();
+
+export async function generateSignAction(
+  businessName: string,
+  idempotencyKey?: string,
+): Promise<SignResult> {
   if (!features.imageGeneration) {
     return {
       ok: false,
@@ -46,12 +52,18 @@ export async function generateSignAction(businessName: string): Promise<SignResu
   }
 
   const parsed = businessNameSchema.safeParse(businessName);
-  if (!parsed.success) return { ok: false, error: "That business name looks off." };
+  if (!parsed.success)
+    return { ok: false, error: "Enter a business name up to 200 characters." };
+  const parsedKey = idempotencyKeySchema.safeParse(idempotencyKey);
+  if (!parsedKey.success) return { ok: false, error: "Invalid request key." };
 
   try {
-    const { png } = await generateSign({ businessName: parsed.data });
+    const { png } = await generateSign({
+      businessName: parsed.data,
+      idempotencyKey: parsedKey.data,
+    });
     return { ok: true, png };
   } catch {
-    return { ok: false, error: "Couldn't design the sign — try again." };
+    return { ok: false, error: "Couldn’t generate the mockup. Try again." };
   }
 }

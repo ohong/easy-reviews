@@ -67,7 +67,7 @@ export function Result({
         }
         setUndo(text);
       } catch {
-        setError("Couldn’t rewrite this time. Try again.");
+        setError("Couldn’t rephrase. Your draft is unchanged. Try again.");
       }
     });
   }
@@ -144,7 +144,7 @@ export function Result({
           )}
           <button className="quiet" onClick={rewrite} disabled={pending}>
             <Icon name="retry" className="size-4" />
-            {pending ? "Rewriting…" : "Rephrase"}
+            {pending ? "Rephrasing…" : "Rephrase"}
           </button>
         </div>
       </div>
@@ -165,7 +165,7 @@ export function Result({
       </button>
       <p className="mt-4 text-sm text-muted-foreground" role="status">
         {status === "manual"
-          ? "Copy the selected text manually."
+          ? "Couldn’t copy automatically. Copy the selected text manually."
           : example
             ? "This is a practice draft. Nothing will be posted."
             : (status === "copied" ? "Copied. " : "") +

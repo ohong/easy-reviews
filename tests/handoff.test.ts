@@ -14,7 +14,8 @@ describe("Result & handoff", () => {
       insert.run("attempted", 1);
       insert.run("untouched", 0);
       db.exec(migration("0001_review_handoff.sql"));
-      db.exec(migration("0002_review_text_revision.sql"));
+      db.exec(migration("0002_review_idempotency.sql"));
+      db.exec(migration("0003_review_text_revision.sql"));
       const rows = db.query("SELECT id, handoff_attempted, text_revision, final_text FROM reviews ORDER BY id");
       expect(rows.values()).toEqual([
         ["attempted", 1, 0, "text"],

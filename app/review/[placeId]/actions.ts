@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import crypto from "node:crypto";
 import { prepareInterview, getStoredBusiness } from "@/lib/services/interview";
 import { getPlaceSummary } from "@/lib/places";
 import { generateReview } from "@/lib/ai/generate";
@@ -8,17 +9,59 @@ import {
   assertOwner,
   saveReview,
   getReview,
+  getReviewByIdempotencyKey,
   updateReviewText,
   markHandoffAttempted,
 } from "@/lib/services/reviews";
 import { getOptionalUserId } from "@/lib/auth-session";
 import { generateReviewInputSchema } from "@/lib/validations";
-import type { QuestionSet } from "@/lib/types";
+import { createSingleFlight } from "@/lib/single-flight";
+import type { InterviewAnswers, QuestionSet } from "@/lib/types";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 type SimpleResult = { ok: true } | { ok: false; error: string };
 
-function friendly(err: unknown): string {
+const runGenerate = createSingleFlight<Result<{ reviewId: string; text: string; rating: number }>>();
+const runRegenerate = createSingleFlight<Result<{ text: string }>>();
+
+function sha256(value: string): string {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function ownerScope(userId: string | null, sessionId?: string): string | null {
+  if (userId) return `u:${userId}`;
+  if (sessionId) return `s:${sessionId}`;
+  return null;
+}
+
+function buildGenerateKeys(input: {
+  placeId: string;
+  rating: number;
+  answers: InterviewAnswers;
+  userId: string | null;
+  sessionId?: string;
+  idempotencyKey?: string;
+}): { persistedKey: string | null; flightKey: string } {
+  const scope = ownerScope(input.userId, input.sessionId);
+  if (input.idempotencyKey) {
+    const scoped = `${scope ?? "anon"}:k:${input.idempotencyKey}`;
+    return { persistedKey: scoped, flightKey: scoped };
+  }
+  const payloadHash = sha256(
+    JSON.stringify({
+      placeId: input.placeId,
+      rating: input.rating,
+      answers: input.answers,
+    }),
+  );
+  if (scope) {
+    const scoped = `${scope}:p:${payloadHash}`;
+    return { persistedKey: scoped, flightKey: scoped };
+  }
+  return { persistedKey: null, flightKey: `anon:p:${payloadHash}` };
+}
+
+function friendly(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg.includes("ANTHROPIC_API_KEY"))
     return "Review generation isn't configured yet — the server is missing its Anthropic API key.";
@@ -26,7 +69,7 @@ function friendly(err: unknown): string {
     return "Business lookup isn't configured yet — the server is missing its Google API key.";
   if (msg === "Forbidden") return "You can't edit this review.";
   if (msg === "Not found") return "We couldn't find that review.";
-  return "Something went wrong. Please try again.";
+  return fallback;
 }
 
 async function businessFor(placeId: string) {
@@ -44,7 +87,10 @@ export async function prepareInterviewAction(
     const { questionSet } = await prepareInterview(placeId);
     return { ok: true, questionSet };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "Couldn’t load tailored questions. You can use quick questions instead."),
+    };
   }
 }
 
@@ -53,23 +99,66 @@ export async function generateReviewAction(
   raw: unknown,
 ): Promise<Result<{ reviewId: string; text: string; rating: number }>> {
   const parsed = generateReviewInputSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: "Invalid submission." };
-  const { placeId, rating, answers, sessionId } = parsed.data;
+  if (!parsed.success)
+    return { ok: false, error: "Check your rating and answers, then try again." };
+  const { placeId, rating, answers, sessionId, idempotencyKey } = parsed.data;
   try {
-    const business = await businessFor(placeId);
-    const text = await generateReview({ business, rating, answers });
     const userId = await getOptionalUserId();
-    const row = await saveReview({
+    const owner = { userId, sessionId };
+    const { persistedKey, flightKey } = buildGenerateKeys({
       placeId,
       rating,
       answers,
-      generatedText: text,
-      sessionId: sessionId ?? null,
       userId,
+      sessionId,
+      idempotencyKey,
     });
-    return { ok: true, reviewId: row.id, text, rating };
+
+    if (persistedKey) {
+      const existing = await getReviewByIdempotencyKey(persistedKey);
+      if (existing) {
+        assertOwner(existing, owner);
+        return {
+          ok: true,
+          reviewId: existing.id,
+          text: existing.generatedText,
+          rating: existing.rating,
+        };
+      }
+    }
+
+    return await runGenerate(flightKey, async () => {
+      if (persistedKey) {
+        const existing = await getReviewByIdempotencyKey(persistedKey);
+        if (existing) {
+          assertOwner(existing, owner);
+          return {
+            ok: true,
+            reviewId: existing.id,
+            text: existing.generatedText,
+            rating: existing.rating,
+          };
+        }
+      }
+
+      const business = await businessFor(placeId);
+      const text = await generateReview({ business, rating, answers });
+      const row = await saveReview({
+        placeId,
+        rating,
+        answers,
+        generatedText: text,
+        sessionId: sessionId ?? null,
+        userId,
+        idempotencyKey: persistedKey,
+      });
+      return { ok: true, reviewId: row.id, text: row.generatedText, rating: row.rating };
+    });
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "We couldn’t make your draft. Your answers are still here. Try again."),
+    };
   }
 }
 
@@ -78,7 +167,10 @@ const reviewWrite = z.object({
   sessionId: generateReviewInputSchema.shape.sessionId,
   revision: z.int().positive(),
 });
-const rephraseInput = reviewWrite.extend({ avoid: z.string().optional() });
+const rephraseInput = reviewWrite.extend({
+  avoid: z.string().optional(),
+  idempotencyKey: generateReviewInputSchema.shape.idempotencyKey,
+});
 const saveTextInput = reviewWrite.extend({ finalText: z.string() });
 const staleRephrase = { ok: false, error: "We kept your newer save. Try rephrasing again." } as const;
 
@@ -88,25 +180,49 @@ export async function regenerateReviewAction(
 ): Promise<Result<{ text: string }>> {
   const parsed = rephraseInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid submission." };
-  const { reviewId, sessionId, revision, avoid } = parsed.data;
+  const { reviewId, sessionId, revision, avoid: requestedText, idempotencyKey: trimmedKey } = parsed.data;
   try {
     const review = await getReview(reviewId);
     if (!review) return { ok: false, error: "We couldn't find that review." };
-    const owner = { userId: await getOptionalUserId(), sessionId };
+    const userId = await getOptionalUserId();
+    const owner = { userId, sessionId };
     assertOwner(review, owner);
+
+    if (trimmedKey && review.lastRegenerateKey === trimmedKey) {
+      return { ok: true, text: review.generatedText };
+    }
+
     if (review.textRevision >= revision) return staleRephrase;
-    const business = await businessFor(review.placeId);
-    const text = await generateReview({
-      business,
-      rating: review.rating,
-      answers: review.answers,
-      avoid: avoid ?? review.finalText,
+    const avoid = requestedText ?? review.finalText;
+    const flightKey = trimmedKey
+      ? `${review.id}:k:${trimmedKey}`
+      : `${review.id}:r:${revision}:a:${sha256(avoid)}`;
+
+    return await runRegenerate(flightKey, async () => {
+      const latest = await getReview(reviewId);
+      if (!latest) return { ok: false, error: "We couldn't find that review." };
+      assertOwner(latest, owner);
+      if (trimmedKey && latest.lastRegenerateKey === trimmedKey) {
+        return { ok: true, text: latest.generatedText };
+      }
+
+      if (latest.textRevision >= revision) return staleRephrase;
+      const business = await businessFor(latest.placeId);
+      const text = await generateReview({
+        business,
+        rating: latest.rating,
+        answers: latest.answers,
+        avoid,
+      });
+      const replaced = await updateReviewText(reviewId, text, revision, owner, "rephrase", trimmedKey);
+      if (!replaced) return staleRephrase;
+      return { ok: true, text };
     });
-    const replaced = await updateReviewText(review.id, text, revision, owner, "rephrase");
-    if (!replaced) return staleRephrase;
-    return { ok: true, text };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "Couldn’t rephrase. Your draft is unchanged. Try again."),
+    };
   }
 }
 
@@ -123,7 +239,10 @@ export async function saveFinalTextAction(
     if (!saved) return { ok: false, error: "We kept your newer save." };
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: friendly(err) };
+    return {
+      ok: false,
+      error: friendly(err, "Your changes couldn’t be saved. You can still copy the text."),
+    };
   }
 }
 

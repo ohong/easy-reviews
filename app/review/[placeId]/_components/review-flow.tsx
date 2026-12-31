@@ -34,7 +34,7 @@ export function ReviewFlow({
 
   function complete(answers: InterviewAnswers, rating: number) {
     interview?.clearError();
-    if (draft && JSON.stringify(answers) === JSON.stringify(draft.answers)) {
+    if (draft && rating === draft.rating && JSON.stringify(answers) === JSON.stringify(draft.answers)) {
       setEditing(false);
     } else if (interview) {
       interview.generate(answers, rating);
@@ -65,7 +65,7 @@ export function ReviewFlow({
               Change place
             </Link>
             <button className="primary-action" onClick={() => setConfirm(false)}>
-              Yes, continue <Icon name="arrow" />
+              Review this place <Icon name="arrow" />
             </button>
           </div>
         </>

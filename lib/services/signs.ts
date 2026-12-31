@@ -1,5 +1,8 @@
 import "server-only";
 import { generateImage } from "@/lib/fal";
+import { createSingleFlight } from "@/lib/single-flight";
+
+const runSign = createSingleFlight<{ png: string }>();
 
 /**
  * Generate a counter-sign *concept preview* for a business — a cute tabletop
@@ -38,9 +41,16 @@ export async function toPngDataUrl(url: string): Promise<string> {
 
 export async function generateSign(opts: {
   businessName: string;
+  idempotencyKey?: string;
 }): Promise<{ png: string }> {
-  const result = await generateImage({ prompt: buildPrompt(opts.businessName) });
-  const first = result.images?.[0]?.url;
-  if (!first) throw new Error("fal returned no image.");
-  return { png: await toPngDataUrl(first) };
+  const key = opts.idempotencyKey
+    ? `k:${opts.idempotencyKey}`
+    : `n:${opts.businessName.trim().toLowerCase()}`;
+
+  return runSign(key, async () => {
+    const result = await generateImage({ prompt: buildPrompt(opts.businessName) });
+    const first = result.images?.[0]?.url;
+    if (!first) throw new Error("fal returned no image.");
+    return { png: await toPngDataUrl(first) };
+  });
 }

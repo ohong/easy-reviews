@@ -36,7 +36,7 @@ export function BusinessQrStudio({
           ),
         );
       } catch {
-        setQr({ ok: false, error: "Couldn’t create the QR code. Try again." });
+        setQr({ ok: false, error: "Couldn’t create the QR code." });
       }
     });
   }
@@ -80,7 +80,7 @@ export function BusinessQrStudio({
         <p role="alert">
           {qr.error}{" "}
           <button className="quiet" onClick={() => pick(picked)}>
-            Retry
+            Try again
           </button>
         </p>
       )}
@@ -123,7 +123,7 @@ export function BusinessQrStudio({
               download={`easy-reviews-${slug}.svg`}
               className="quiet"
             >
-              SVG
+              Download SVG
             </a>
             <button className="quiet" onClick={() => window.print()}>
               Print
@@ -160,7 +160,7 @@ export function BusinessQrStudio({
               <summary className="cursor-pointer py-3 font-medium">
                 Counter sign inspiration
               </summary>
-              <p>Concept only. Use the QR code above for printing.</p>
+              <p>Mockup only — its QR code isn’t scannable. Print the QR code above instead.</p>
               {sign?.ok && (
                 <Image
                   src={sign.png}
@@ -180,16 +180,16 @@ export function BusinessQrStudio({
                     try {
                       setSign(await generateSignAction(name));
                     } catch {
-                      setSign({ ok: false, error: "Couldn’t create the concept. Try again." });
+                      setSign({ ok: false, error: "Couldn’t generate the mockup. Try again." });
                     }
                   })
                 }
               >
-                {makingSign ? "Designing…" : sign?.ok ? "Try another design" : "Generate a concept"}
+                {makingSign ? "Generating…" : sign?.ok ? "Generate another" : "Generate mockup"}
               </button>
               {sign?.ok && (
                 <a className="quiet ml-4" href={sign.png} download={slug + "-concept.png"}>
-                  Save concept
+                  Download mockup PNG
                 </a>
               )}
             </details>

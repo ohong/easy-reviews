@@ -16,6 +16,7 @@ export function useTailoredInterview(placeId: string | null, showDraft: (draft: 
   const [error, setError] = useState("");
   const [questions, setQuestions] = useState<QuestionSet>();
   const [quick, setQuick] = useState(false);
+  const submitKey = useRef<{ answersJson: string; key: string } | null>(null);
   const started = useRef(false);
 
   useEffect(() => {
@@ -39,10 +40,16 @@ export function useTailoredInterview(placeId: string | null, showDraft: (draft: 
   if (!placeId || quick) return null;
 
   function generate(answers: InterviewAnswers, rating: number) {
+    const answersJson = JSON.stringify({ rating, answers });
+    if (submitKey.current?.answersJson !== answersJson) {
+      submitKey.current = { answersJson, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = submitKey.current.key;
     startSubmit(async () => {
       try {
         const res = await generateReviewAction({
           placeId,
+          idempotencyKey,
           answers,
           rating,
           sessionId: getSessionId(),
@@ -108,7 +115,7 @@ export function useSavedReview(reviewId: string | undefined, initialText: string
   async function rephrase(avoid: string) {
     deferredEdit.current = null;
     try {
-      const result = await regenerateReviewAction({ ...nextWrite(), avoid });
+      const result = await regenerateReviewAction({ ...nextWrite(), avoid, idempotencyKey: crypto.randomUUID() });
       if (result.ok) {
         // Rephrasing also updates the stored draft.
         lastSave.current = { text: result.text };

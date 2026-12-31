@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 // Relative import (not the @/ alias) so drizzle-kit's loader resolves it.
 import type { QuestionSet, InterviewAnswers } from "../types";
 
@@ -56,6 +56,10 @@ export const reviews = sqliteTable(
     textRevision: integer("text_revision").notNull().default(0),
     /** Best-effort funnel flag set when the user taps "Copy & open Google". */
     handoffAttempted: integer("handoff_attempted", { mode: "boolean" }).notNull().default(false),
+    /** Owner-scoped idempotency key preventing duplicate review rows on retry/double-click. */
+    idempotencyKey: text("idempotency_key"),
+    /** Last idempotency key applied by regenerateReviewAction. */
+    lastRegenerateKey: text("last_regenerate_key"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -63,6 +67,7 @@ export const reviews = sqliteTable(
     index("reviews_place_idx").on(t.placeId),
     index("reviews_user_idx").on(t.userId),
     index("reviews_session_idx").on(t.sessionId),
+    uniqueIndex("reviews_idempotency_key_unique").on(t.idempotencyKey),
   ],
 );
 

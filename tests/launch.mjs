@@ -113,7 +113,7 @@ test("AC-E2E-1: pasted Maps link, confirmation, edited draft and Google handoff"
   await page.getByRole("combobox").fill(urls.longPlace);
   await button("Continue").click();
   await page.getByText("1 East Street").waitFor();
-  await button("Yes, continue").click();
+  await button("Review this place").click();
   const draft = await interview();
   const edit = "I enjoyed my latte on the quiet patio.";
   await editor().fill(edit);
@@ -142,7 +142,7 @@ test("AC-E2E-2: QR skips confirmation, clipboard denial and save failure still a
   const id = "ChIJBlueBottleCoffee-West";
   await page.goto("/review?placeId=" + id);
   await page.getByText("2 West Street").waitFor();
-  expect(await button("Yes, continue").count()).toBe(0);
+  expect(await button("Review this place").count()).toBe(0);
   const draft = await interview();
   db.run(
     "CREATE TRIGGER reject_save BEFORE UPDATE OF final_text ON reviews BEGIN SELECT RAISE(FAIL, 'offline'); END",
