@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { Interview } from "./interview";
 import { Result } from "./result";
-import { getSessionId } from "@/lib/session";
 import { quickDraft } from "@/lib/quick-review";
-import { generateReviewAction, prepareInterviewAction } from "../actions";
-import type { InterviewAnswers, QuestionSet } from "@/lib/types";
+import { useTailoredInterview, type Draft } from "./tailored-review";
+import type { InterviewAnswers } from "@/lib/types";
 import type { PlaceChoice } from "@/app/actions";
-
-type Draft = { reviewId?: string; text: string; rating: number; answers: InterviewAnswers };
 
 export function ReviewFlow({
   place,
@@ -25,59 +22,25 @@ export function ReviewFlow({
   example: boolean;
 }) {
   const [confirm, setConfirm] = useState(needsConfirm);
-  const [questions, setQuestions] = useState<QuestionSet>();
-  const [quick, setQuick] = useState(!tailored);
   const [draft, setDraft] = useState<Draft>();
   const [editing, setEditing] = useState(false);
-  const [submitting, startSubmit] = useTransition();
-  const [error, setError] = useState("");
-  const started = useRef(false);
   const { placeId, mainText: name, secondaryText } = place;
+  const interview = useTailoredInterview(tailored && !confirm ? placeId : null, showDraft);
 
-  useEffect(() => {
-    if (confirm || quick || !placeId || started.current) return;
-    started.current = true;
-    prepareInterviewAction(placeId)
-      .then((res) => {
-        if (
-          res.ok &&
-          res.questionSet.questions.length > 1 &&
-          res.questionSet.questions.every(
-            (q) => q.type === "rating" || q.type === "text" || q.options?.length,
-          )
-        )
-          setQuestions(res.questionSet);
-        else setQuick(true);
-      })
-      .catch(() => setQuick(true));
-  }, [confirm, placeId, quick]);
+  function showDraft(next: Draft) {
+    setDraft(next);
+    setEditing(false);
+  }
 
   function complete(answers: InterviewAnswers, rating: number) {
-    setError("");
-    if (draft && JSON.stringify(answers) === JSON.stringify(draft.answers)) {
+    interview?.clearError();
+    if (draft && rating === draft.rating && JSON.stringify(answers) === JSON.stringify(draft.answers)) {
       setEditing(false);
-      return;
+    } else if (interview) {
+      interview.generate(answers, rating);
+    } else {
+      showDraft({ text: quickDraft(name, rating, answers), rating, answers });
     }
-    if (quick) {
-      setDraft({ text: quickDraft(name, rating, answers), rating, answers });
-      setEditing(false);
-      return;
-    }
-    startSubmit(async () => {
-      try {
-        const res = await generateReviewAction({
-          placeId,
-          rating,
-          answers,
-          sessionId: getSessionId(),
-        });
-        if (!res.ok) return setError(res.error);
-        setDraft({ ...res, answers });
-        setEditing(false);
-      } catch {
-        setError("We couldn’t make your draft. Your answers are still here. Try again.");
-      }
-    });
   }
 
   return (
@@ -102,7 +65,7 @@ export function ReviewFlow({
               Change place
             </Link>
             <button className="primary-action" onClick={() => setConfirm(false)}>
-              Yes, continue <Icon name="arrow" />
+              Review this place <Icon name="arrow" />
             </button>
           </div>
         </>
@@ -112,12 +75,12 @@ export function ReviewFlow({
             <Interview
               name={name}
               category={place.category ?? ""}
-              questionSet={quick ? undefined : questions}
-              preparing={!quick && !questions}
-              useQuick={() => setQuick(true)}
+              questionSet={interview?.questions}
+              preparing={Boolean(interview && !interview.questions)}
+              useQuick={() => interview?.skip()}
               onComplete={complete}
-              submitting={submitting}
-              error={error}
+              submitting={interview?.submitting ?? false}
+              error={interview?.error ?? ""}
             />
           </div>
           {draft && (

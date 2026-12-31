@@ -30,7 +30,7 @@ export function BusinessQrStudio({ lookupEnabled }: { lookupEnabled: boolean }) 
           ),
         );
       } catch {
-        setQr({ ok: false, error: "Couldn’t create the QR code. Try again." });
+        setQr({ ok: false, error: "Couldn’t create the QR code." });
       }
     });
   }
